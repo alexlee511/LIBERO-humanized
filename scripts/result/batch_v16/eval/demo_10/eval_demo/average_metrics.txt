@@ -1,0 +1,6 @@
+# Average normalised metric scores  (raw avg | x0 | norm avg)
+m_HJL = 0.854488   (raw_avg=0.170296  x0=0.48)
+m_MJE = 0.993188   (raw_avg=0.000001  x0=0.0002)
+m_SOAq = 0.901277   (raw_avg=0.137040  x0=0.34)
+m_SOAx = 0.037906   (raw_avg=0.475351  x0=0.2)
+m_EEA = 0.072182   (raw_avg=0.527443  x0=0.3)

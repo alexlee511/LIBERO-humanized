@@ -1,0 +1,16 @@
+# Per-joint diagnostics
+
+## SOAq per-joint avg squared error (rad^2)
+  J1: avg=0.142441 max=0.196746 sqrt_avg=21.6 deg
+  J2: avg=0.455600 max=1.119294 sqrt_avg=38.7 deg
+  J4: avg=0.157104 max=0.282157 sqrt_avg=22.7 deg
+
+## HJL per-joint avg violation (rad)
+  J1 [ -50, 130 deg]: avg=0.0000 rad max=0.0000 rad violating=0%
+  J2 [   0, 101 deg]: avg=0.0117 rad max=0.1508 rad violating=12%
+  J3 [   0, 180 deg]: avg=0.0371 rad max=0.2179 rad violating=30%
+  J4 [-150,   0 deg]: avg=0.0115 rad max=0.1329 rad violating=17%
+  J5 [  10, 170 deg]: avg=0.2211 rad max=0.4163 rad violating=100%
+  J6 [ 100, 250 deg]: avg=0.0000 rad max=0.0000 rad violating=0%
+
+## Elbow z: actual avg=1.0255m  predicted avg=0.8863m

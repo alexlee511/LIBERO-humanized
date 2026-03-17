@@ -1,0 +1,9 @@
+demo_idx=15
+task_success=True
+task_success_step=276
+total_steps=278
+humanized=yes
+# original demo replay
+demo_replay_success=False
+demo_replay_success_step=None
+demo_replay_total_steps=278
