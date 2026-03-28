@@ -33,3 +33,8 @@ libero/datasets/libero_object_humanized/
 
 # Test / temp
 test_tmp/
+
+scripts/backup
+scripts/result
+scripts/logs
+scripts/libero_10_humanized

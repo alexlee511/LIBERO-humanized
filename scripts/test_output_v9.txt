@@ -1,0 +1,20 @@
+[Test] Results → /home/vsp1323/alex/LIBERO/scripts/result/check_p3_v18
+[Test] Tasks: ['KS4', 'KS6', 'LR1']
+[Test] Running 3 tasks in parallel ...
+
+  [KS4] OK  hum=False  demo=False  (56s)
+  [KS6] OK  hum=False  demo=False  (60s)
+  [LR1] OK  hum=True  demo=True  (186s)
+
+Total wall time: 186s
+
+======================================================================
+  RESULTS SUMMARY
+======================================================================
+  KS4  | hum_replay=FAIL   demo_replay=FAIL   | unified(hum)=?  unified(demo)=?
+  KS6  | hum_replay=FAIL   demo_replay=FAIL   | unified(hum)=?  unified(demo)=?
+  LR1  | hum_replay=PASS   demo_replay=PASS   | unified(hum)=?  unified(demo)=?
+
+Logs:   /home/vsp1323/alex/LIBERO/scripts/result/check_p3_v18/KS4_log.txt, KS6_log.txt, LR1_log.txt
+Videos: /home/vsp1323/alex/LIBERO/scripts/result/check_p3_v18/libero_10/*/video*/
+

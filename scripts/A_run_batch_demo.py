@@ -89,13 +89,10 @@ def infer_task_name(hdf5_path: str) -> str:
     return base
 
 
-def infer_root_dir(hdf5_path: str, projector_explicit: bool, projector: int) -> str:
-    """Same logic as A_run_pipeline.py: append _v{N} only if --projector given."""
+def infer_root_dir(hdf5_path: str, projector_explicit: bool = False, projector: int = 20) -> str:
+    """Infer root dir from HDF5 path. Always uses {task}_demo — no version suffix."""
     task_name = infer_task_name(hdf5_path)
-    if projector_explicit:
-        return os.path.join(SCRIPTS_DIR, f"{task_name}_demo_v{projector}")
-    else:
-        return os.path.join(SCRIPTS_DIR, f"{task_name}_demo")
+    return os.path.join(SCRIPTS_DIR, f"{task_name}_demo")
 
 
 def run_pipeline(args, demo_idx, log_file):
@@ -120,6 +117,11 @@ def run_pipeline(args, demo_idx, log_file):
         cmd.append("--collect_obs")
     else:
         cmd.append("--no_collect_obs")
+    cmd += ["--max_replay_retries", str(args.max_replay_retries),
+            "--max_reprocess_cycles", str(args.max_reprocess_cycles),
+            "--preprocessor_version", str(args.preprocessor_version)]
+    if args.preprocess_args:
+        cmd += ["--preprocess_args", args.preprocess_args]
 
     t0 = time.time()
     header = f"\n{'='*60}\n  [Pipeline demo_{demo_idx:02d}]\n  $ {' '.join(cmd)}\n{'='*60}\n"
@@ -286,6 +288,7 @@ def step_aggregate(args):
     # ── Collect per-demo data ──
     human_rows = []   # humanized scores
     demo_rows = []    # original demo scores (baseline)
+    sim_rows = []     # sim replay scores (humanized_sim)
     all_ts_human = []
     all_ts_demo = []
 
@@ -357,6 +360,25 @@ def step_aggregate(args):
         if ts_d is not None:
             all_ts_demo.append((demo_idx, ts_d))
 
+        # Sim scores (humanized_sim — replay through controller)
+        eval_sim = os.path.join(eval_dir, "eval_sim")
+        metrics_s = parse_average_metrics(os.path.join(eval_sim, "average_metrics.txt"))
+        unified_s, noMJE_s = parse_average_unified(os.path.join(eval_sim, "average_unified.txt"))
+        if metrics_s and unified_s is not None:
+            row_s = {"demo_idx": demo_idx}
+            for key in METRIC_KEYS:
+                row_s[key] = metrics_s.get(f"m_{key}", np.nan)
+            row_s["UNIFIED"] = unified_s
+            row_s["noMJE"] = noMJE_s if noMJE_s else np.nan
+            # Sim replay uses same success as humanized
+            if success is not None:
+                row_s["success"] = 1 if success else 0
+                row_s["OVERALL"] = (1.0 if success else 0.0) * unified_s
+            else:
+                row_s["success"] = np.nan
+                row_s["OVERALL"] = np.nan
+            sim_rows.append(row_s)
+
     N = len(human_rows)
     if N == 0:
         print("[WARN] No evaluation results found to aggregate.")
@@ -371,6 +393,8 @@ def step_aggregate(args):
     print(f"  Humanized success: {n_success}/{N} ({success_rate:.1f}%)")
     if demo_rows:
         print(f"  Demo replay success: {n_demo_success}/{n_demo_total} ({demo_success_rate:.1f}%)")
+    if sim_rows:
+        print(f"  Sim rows: {len(sim_rows)}")
 
     # colors for metrics
     COLORS = {
@@ -462,6 +486,18 @@ def step_aggregate(args):
                     f.write(f"{key:<10} {np.mean(vals):>10.4f} {np.std(vals):>10.4f} "
                             f"{np.min(vals):>10.4f} {np.max(vals):>10.4f}\n")
             f.write("-" * 52 + "\n")
+
+        if sim_rows:
+            f.write("\n=== HUMANIZED SIM (after replay) ===\n")
+            f.write(f"{'Metric':<10} {'Mean':>10} {'Std':>10} {'Min':>10} {'Max':>10}\n")
+            f.write("-" * 52 + "\n")
+            for key in METRIC_KEYS + ["UNIFIED", "noMJE", "OVERALL"]:
+                vals = np.array([r.get(key, np.nan) for r in sim_rows])
+                vals = vals[~np.isnan(vals)]
+                if len(vals):
+                    f.write(f"{key:<10} {np.mean(vals):>10.4f} {np.std(vals):>10.4f} "
+                            f"{np.min(vals):>10.4f} {np.max(vals):>10.4f}\n")
+            f.write("-" * 52 + "\n")
     print(f"[OK] {summary_path}")
 
     # ═══════════════════════════════════════════════════════════
@@ -482,7 +518,7 @@ def step_aggregate(args):
         ax.text(bar.get_x() + bar.get_width() / 2, y_top,
                 f"{m:.4f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
     ax.set_ylabel("Score", fontsize=12)
-    ax.set_title(f"Average Scores (N={N})", fontsize=13)
+    ax.set_title(f"Average Scores — Humanized (N={N})", fontsize=13)
     ax.set_ylim(0, 1.15)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
@@ -491,37 +527,79 @@ def step_aggregate(args):
     print("[OK] avg_score_bar.png")
 
     # ═══════════════════════════════════════════════════════════
-    #  5. avg_score_bar_compare.png (humanized vs demo)
+    #  4b. avg_score_bar_sim.png (sim replay only)
+    # ═══════════════════════════════════════════════════════════
+    if sim_rows:
+        means_s = [np.mean([r.get(k, np.nan) for r in sim_rows]) for k in bar_labels]
+        stds_s = [np.std([r.get(k, np.nan) for r in sim_rows]) for k in bar_labels]
+
+        fig, ax = plt.subplots(figsize=(10, 5))
+        sim_colors = [COLORS.get(k, "#999999") for k in bar_labels]
+        sim_colors[-1] = "#b07aa1"
+        bars = ax.bar(bar_labels, means_s, yerr=stds_s, capsize=4,
+                      color=sim_colors, edgecolor="black", linewidth=0.5, alpha=0.85)
+        for bar, m, s in zip(bars, means_s, stds_s):
+            y_top = bar.get_height() + s + 0.03
+            ax.text(bar.get_x() + bar.get_width() / 2, y_top,
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        ax.set_ylabel("Score", fontsize=12)
+        ax.set_title(f"Average Scores — Sim Replay (N={len(sim_rows)})", fontsize=13)
+        ax.set_ylim(0, 1.15)
+        ax.grid(axis="y", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(agg_dir, "avg_score_bar_sim.png"), dpi=150)
+        plt.close(fig)
+        print("[OK] avg_score_bar_sim.png")
+
+    # ═══════════════════════════════════════════════════════════
+    #  5. avg_score_bar_compare.png (demo vs humanized vs sim)
     #     HJL, MJE, SOAq, SOAx, EEA, UNIFIED, noMJE
     # ═══════════════════════════════════════════════════════════
     if demo_rows:
         means_d = [np.mean([r.get(k, np.nan) for r in demo_rows]) for k in bar_labels]
         stds_d = [np.std([r.get(k, np.nan) for r in demo_rows]) for k in bar_labels]
+        has_sim = bool(sim_rows)
+        if has_sim:
+            means_s = [np.mean([r.get(k, np.nan) for r in sim_rows]) for k in bar_labels]
+            stds_s = [np.std([r.get(k, np.nan) for r in sim_rows]) for k in bar_labels]
 
-        fig, ax = plt.subplots(figsize=(12, 6))
+        fig, ax = plt.subplots(figsize=(14, 6))
         x = np.arange(len(bar_labels))
-        width = 0.35
+        n_bars = 3 if has_sim else 2
+        width = 0.8 / n_bars
 
-        bars_d = ax.bar(x - width / 2, means_d, width, yerr=stds_d, capsize=3,
+        bars_d = ax.bar(x - width * (n_bars - 1) / 2, means_d, width, yerr=stds_d, capsize=3,
                         label="Original Demo", color="#aec7e8", edgecolor="black",
                         linewidth=0.5, alpha=0.8)
-        bars_h = ax.bar(x + width / 2, means_h, width, yerr=stds_h, capsize=3,
+        bars_h = ax.bar(x - width * (n_bars - 1) / 2 + width, means_h, width, yerr=stds_h, capsize=3,
                         label="Humanized", color="#4e79a7", edgecolor="black",
                         linewidth=0.5)
+        if has_sim:
+            bars_s = ax.bar(x - width * (n_bars - 1) / 2 + 2 * width, means_s, width, yerr=stds_s, capsize=3,
+                            label="Humanized Sim", color="#1b4f72", edgecolor="black",
+                            linewidth=0.5)
 
         for bar, m, s in zip(bars_d, means_d, stds_d):
             y_top = bar.get_height() + s + 0.03
             ax.text(bar.get_x() + bar.get_width() / 2, y_top,
-                    f"{m:.4f}", ha="center", va="bottom", fontsize=7, color="grey")
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=6, color="grey")
         for bar, m, s in zip(bars_h, means_h, stds_h):
             y_top = bar.get_height() + s + 0.03
             ax.text(bar.get_x() + bar.get_width() / 2, y_top,
-                    f"{m:.4f}", ha="center", va="bottom", fontsize=8, fontweight="bold")
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=7, fontweight="bold")
+        if has_sim:
+            for bar, m, s in zip(bars_s, means_s, stds_s):
+                y_top = bar.get_height() + s + 0.03
+                ax.text(bar.get_x() + bar.get_width() / 2, y_top,
+                        f"{m:.4f}", ha="center", va="bottom", fontsize=6, color="#1b4f72")
 
         ax.set_xticks(x)
         ax.set_xticklabels(bar_labels, fontsize=10)
         ax.set_ylabel("Score", fontsize=12)
-        ax.set_title(f"Original vs Humanized Demo (N={N})", fontsize=13)
+        title = f"Original vs Humanized"
+        if has_sim:
+            title += " vs Sim"
+        ax.set_title(f"{title} (N={N})", fontsize=13)
         ax.set_ylim(0, 1.15)
         ax.legend(fontsize=10)
         ax.grid(axis="y", alpha=0.3)
@@ -601,59 +679,10 @@ def step_aggregate(args):
     print("[OK] per_demo_overall.png")
 
     # ═══════════════════════════════════════════════════════════
-    #  8. per_demo_success.png (original vs humanized demo success)
+    #  8. per_demo_success_compare.png (original + humanized, green/red only)
     # ═══════════════════════════════════════════════════════════
     demo_success_map = {r["demo_idx"]: r.get("success", None) for r in demo_rows} if demo_rows else {}
 
-    fig, ax = plt.subplots(figsize=(14, 4.5))
-    x = np.arange(N)
-    width = 0.38
-
-    # Left bar: Original demo success (green=success, red=fail)
-    orig_colors = []
-    for row in human_rows:
-        ds = demo_success_map.get(row["demo_idx"])
-        if ds == 1:
-            orig_colors.append("#59a14f")   # green = success
-        elif ds == 0:
-            orig_colors.append("#e15759")   # red = fail
-        else:
-            orig_colors.append("#cccccc")   # grey = no data
-    ax.bar(x - width / 2, [1] * N, width, color=orig_colors,
-           edgecolor="black", linewidth=0.3, alpha=0.85)
-
-    # Right bar: Humanized success (green=success, red=fail)
-    human_colors = ["#59a14f" if row["success"] == 1 else "#e15759" for row in human_rows]
-    ax.bar(x + width / 2, [1] * N, width, color=human_colors,
-           edgecolor="black", linewidth=0.3, alpha=0.85)
-
-    # Add L/R labels at the bottom of each pair
-    for i in range(N):
-        ax.text(i - width / 2, -0.08, "O", ha="center", va="top", fontsize=5, color="grey")
-        ax.text(i + width / 2, -0.08, "H", ha="center", va="top", fontsize=5, color="grey")
-
-    ax.set_xticks(x)
-    ax.set_xticklabels([f"d{r['demo_idx']}" for r in human_rows], rotation=90, fontsize=6)
-    ax.set_yticks([0, 1])
-    ax.set_yticklabels(["Fail", "Success"])
-    ax.set_title(f"Original vs Humanized Success per Demo  —  "
-                 f"O: {n_demo_success}/{n_demo_total} ({demo_success_rate:.1f}%), "
-                 f"H: {n_success}/{N} ({success_rate:.1f}%)", fontsize=12)
-    legend_handles = [
-        Patch(facecolor="#59a14f", edgecolor="black", label="Success"),
-        Patch(facecolor="#e15759", edgecolor="black", label="Fail"),
-        Patch(facecolor="#cccccc", edgecolor="black", label="No data"),
-    ]
-    ax.legend(handles=legend_handles, fontsize=9, loc="upper right")
-    ax.set_ylim(-0.15, 1.15)
-    fig.tight_layout()
-    fig.savefig(os.path.join(agg_dir, "per_demo_success.png"), dpi=150)
-    plt.close(fig)
-    print("[OK] per_demo_success.png")
-
-    # ═══════════════════════════════════════════════════════════
-    #  8b. per_demo_success_compare.png (original + humanized, green/red only)
-    # ═══════════════════════════════════════════════════════════
     if demo_rows:
         fig, ax = plt.subplots(figsize=(14, 4.5))
         x = np.arange(N)
@@ -703,6 +732,7 @@ def step_aggregate(args):
     # ═══════════════════════════════════════════════════════════
     #  9. overall_compare_bar.png
     #     Overall = Success × UNIFIED  vs  Demo Overall (always 1 × UNIFIED)
+    #     + Sim replay bars when available
     # ═══════════════════════════════════════════════════════════
     if demo_rows:
         mean_overall_h = np.mean([r["OVERALL"] for r in human_rows if not np.isnan(r["OVERALL"])])
@@ -711,19 +741,34 @@ def step_aggregate(args):
         success_unified_vals = [r["UNIFIED"] for r in human_rows if r["success"] == 1]
         mean_success_unified = np.mean(success_unified_vals) if success_unified_vals else 0.0
 
-        fig, ax = plt.subplots(figsize=(8, 5))
-        x = np.arange(3)
+        # Sim replay scores
+        has_sim = bool(sim_rows)
+        if has_sim:
+            # Sim uses humanized success flag × sim UNIFIED
+            mean_overall_s = np.mean([r["OVERALL"] for r in sim_rows if not np.isnan(r["OVERALL"])])
+            sim_success_unified_vals = [r["UNIFIED"] for r in sim_rows if r["success"] == 1]
+            mean_sim_success_unified = np.mean(sim_success_unified_vals) if sim_success_unified_vals else 0.0
+
+        n_bars = 5 if has_sim else 3
+        fig, ax = plt.subplots(figsize=(12 if has_sim else 8, 5))
+        x = np.arange(n_bars)
         vals = [mean_overall_d, mean_overall_h, mean_success_unified]
         colors_b = ["#aec7e8", "#4e79a7", "#59a14f"]
+        labels_b = ["Original Demo\n(Success×UNIFIED)",
+                    "Humanized\n(Success×UNIFIED)",
+                    "Humanized Success\n(avg UNIFIED)"]
+        if has_sim:
+            vals += [mean_overall_s, mean_sim_success_unified]
+            colors_b += ["#1b4f72", "#2d7d2d"]
+            labels_b += ["Humanized Sim\n(Success×UNIFIED)",
+                         "Humanized Sim Success\n(avg UNIFIED)"]
+
         bars = ax.bar(x, vals, color=colors_b, edgecolor="black", linewidth=0.8, width=0.5)
         for bar, v in zip(bars, vals):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.02,
                     f"{v:.4f}", ha="center", va="bottom", fontsize=11, fontweight="bold")
         ax.set_xticks(x)
-        ax.set_xticklabels(["Original Demo\n(Success×UNIFIED)",
-                            "Humanized\n(Success×UNIFIED)",
-                            "Humanized Success\n(avg UNIFIED)"],
-                           fontsize=10)
+        ax.set_xticklabels(labels_b, fontsize=9)
         ax.set_ylabel("Overall Score", fontsize=12)
         ax.set_title(f"Overall = Success × UNIFIED  (N={N}, H_SR={success_rate:.1f}%, D_SR={demo_success_rate:.1f}%)",
                      fontsize=12)
@@ -1019,6 +1064,11 @@ def _run_pipeline_steps(args, demo_idx, steps, log_file, replay_mode=None):
         cmd.append("--collect_obs")
     else:
         cmd.append("--no_collect_obs")
+    cmd += ["--max_replay_retries", str(args.max_replay_retries),
+            "--max_reprocess_cycles", str(args.max_reprocess_cycles),
+            "--preprocessor_version", str(args.preprocessor_version)]
+    if args.preprocess_args:
+        cmd += ["--preprocess_args", args.preprocess_args]
 
     t0 = time.time()
     header = (f"\n{'='*60}\n  [Reprocess demo_{demo_idx:02d}  steps={steps}]\n"
@@ -1209,7 +1259,7 @@ def main():
     ap.add_argument("--suite", type=str, default=DEFAULT_SUITE)
     ap.add_argument("--projector", type=int, default=None,
                     help="Projector version. If set, appends _v{N} to root dir. "
-                         "Default: 16 (no suffix).")
+                         "Default: 18 (no suffix).")
     ap.add_argument("--num_demos", type=int, default=50)
     ap.add_argument("--start", type=int, default=0, help="Start demo index (inclusive).")
     ap.add_argument("--end", type=int, default=None, help="End demo index (exclusive).")
@@ -1252,6 +1302,15 @@ def main():
         help="Which replay(s) to run: 'humanized' only, 'original' demo only, "
              "or 'both' (default: both). Passed to A_run_pipeline.py.",
     )
+    ap.add_argument("--max_replay_retries", type=int, default=3,
+                    help="Max replay retries per cycle (default: 3). Passed to A_run_pipeline.py.")
+    ap.add_argument("--max_reprocess_cycles", type=int, default=3,
+                    help="Max reprocess cycles for humanized replay (default: 3). Passed to A_run_pipeline.py.")
+    ap.add_argument("--preprocessor_version", type=int, default=6,
+                    help="Preprocessor version (5 or 6). Default: 6.")
+    ap.add_argument("--preprocess_args", type=str, default="",
+                    help="Extra CLI args forwarded to the preprocessor via A_run_pipeline.py, "
+                         "e.g. '--no_skip_ema --no_smooth_jerk'.")
     args = ap.parse_args()
 
     if args.end is None:
@@ -1263,7 +1322,7 @@ def main():
         args.root_dir = os.path.abspath(args.root_dir)
     else:
         args.root_dir = infer_root_dir(args.hdf5, projector_explicit,
-                                       args.projector if args.projector else 16)
+                                       args.projector if args.projector else 18)
 
     os.makedirs(args.root_dir, exist_ok=True)
 

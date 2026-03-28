@@ -538,7 +538,11 @@ def save_comparison(out_dir, results, tags, success_info=None, no_noMJE=False):
     """Generate all comparison plots for a given set of tags into out_dir."""
     os.makedirs(out_dir, exist_ok=True)
     _plot_metric_timeseries(out_dir, results, tags, success_info, no_noMJE=no_noMJE)
-    _plot_panel(out_dir, results, tags, success_info, no_noMJE=no_noMJE)
+    # Always generate BOTH panel variants:
+    # 1. Full panel (2x4): HJL, MJE, SOAq, SOAx, EEA, UNIFIED, noMJE, success
+    _plot_panel(out_dir, results, tags, success_info, no_noMJE=False)
+    # 2. Clean 6-panel (2x3): HJL, MJE, SOAq, SOAx, EEA, UNIFIED
+    _plot_panel(out_dir, results, tags, success_info, no_noMJE=True)
     _plot_bar(out_dir, results, tags, success_info, no_noMJE=no_noMJE)
     print(f"[OK] comparison plots -> {out_dir}/")
 

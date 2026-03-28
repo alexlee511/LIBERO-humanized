@@ -4,8 +4,7 @@
 Unified pipeline: preprocess → replay → (snapshot) → evaluate
 
 Directory structure created:
-  {task_name}_demo/                  (default, --projector not specified)
-  {task_name}_demo_v{projector}/     (when --projector N is explicitly given)
+  {task_name}/
   ├── humanized_demo/
   │   └── demo_{idx:02d}/
   │       ├── humanized.npz
@@ -61,17 +60,41 @@ def infer_task_name(hdf5_path):
     return base
 
 
-def run_cmd(cmd, description):
-    """Run a subprocess command, streaming output in real-time."""
+def run_cmd(cmd, description, allow_fail=False):
+    """Run a subprocess command, streaming output in real-time.
+    If allow_fail=True, returns True/False instead of calling sys.exit."""
     print(f"\n{'='*70}")
     print(f"  [{description}]")
     print(f"  $ {' '.join(cmd)}")
     print(f"{'='*70}\n")
     ret = subprocess.run(cmd, cwd=os.path.dirname(os.path.abspath(__file__)))
     if ret.returncode != 0:
+        if allow_fail:
+            print(f"\n[FAIL] {description} failed with exit code {ret.returncode}")
+            return False
         print(f"\n[ERROR] {description} failed with exit code {ret.returncode}")
         sys.exit(ret.returncode)
     print(f"\n[OK] {description} completed.\n")
+    return True
+
+
+def _check_success_file(filepath, key="task_success"):
+    """Read a success file and return True/False/None."""
+    if not os.path.isfile(filepath):
+        return None
+    with open(filepath) as f:
+        for line in f:
+            if line.strip().startswith(f"{key}="):
+                return line.strip().split("=", 1)[1].strip() == "True"
+    return None
+
+
+def _append_attempt_info(filepath, section, attempts, success):
+    """Append attempt tracking info to a success file."""
+    with open(filepath, "a") as f:
+        f.write(f"# {section}\n")
+        f.write(f"{section}_attempts={attempts}\n")
+        f.write(f"{section}_final_success={success}\n")
 
 
 def _merge_demo_replay_success(src_path, target_path):
@@ -159,7 +182,7 @@ def main():
     ap.add_argument("--suite", default="libero_10")
     ap.add_argument("--demo_idx", type=int, default=0)
     ap.add_argument("--projector", type=int, default=None,
-                    help="Projector version (default: 16). If explicitly set, appended to root dir as _v{N}.")
+                    help="Projector version (default: 18). If explicitly set, appended to root dir as _v{N}.")
     ap.add_argument("--control_freq", type=int, default=20)
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument(
@@ -182,9 +205,9 @@ def main():
     ap.add_argument(
         "--steps",
         nargs="+",
-        default=["preprocess", "replay", "sim_view", "eval"],
+        default=["preprocess", "replay", "eval"],
         choices=["preprocess", "replay", "sim_view", "snapshot", "eval"],
-        help="Which pipeline steps to run (default: preprocess replay sim_view eval).",
+        help="Which pipeline steps to run (default: preprocess replay eval).",
     )
     ap.add_argument(
         "--replay_mode",
@@ -196,23 +219,45 @@ def main():
     ap.add_argument("--no_noMJE", action="store_true",
                     help="Pass --no_noMJE to A_human_likeness_evaluate.py "
                          "(suppress unified_noMJE plots/rows).")
+    ap.add_argument("--kp_overshoot", type=float, default=None,
+                    help="Override Kp overshoot factor for humanized replay controller (default: use replay default)")
+    ap.add_argument("--clip_margin", type=float, default=None,
+                    help="Override clip margin for dq_lim in replay. Higher = less clipping. "
+                         "Default 50, set 1000+ to effectively disable clipping.")
+    ap.add_argument("--inner_kp", type=float, default=None,
+                    help="Override inner PD proportional gain (default: 120). Higher = stiffer.")
+    ap.add_argument("--inner_kd", type=float, default=None,
+                    help="Override inner PD derivative gain. Default: 2*sqrt(inner_kp) (critical damping).")
+    ap.add_argument("--output_max_scale", type=float, default=None,
+                    help="Scale output_max for ALL joints. Replaces the default joint-4-only 2x boost.")
+    ap.add_argument("--use_feedforward", action="store_true", default=False,
+                    help="Enable feedforward control in replay: u=(Kp*error+dq_target)/dq_max. "
+                         "Anticipates target movement to reduce tracking lag.")
+    ap.add_argument("--max_replay_retries", type=int, default=3,
+                    help="Max replay retries for original and humanized replay (default: 3).")
+    ap.add_argument("--max_reprocess_cycles", type=int, default=3,
+                    help="Max reprocess cycles: if humanized replay fails all retries, "
+                         "re-run preprocess+replay. Total cycles (default: 3).")
+    ap.add_argument("--preprocessor_version", type=int, default=6,
+                    help="Preprocessor version (5 or 6). Default: 6 (tiered approach).")
+    ap.add_argument("--preprocess_args", type=str, default="",
+                    help="Extra CLI args forwarded to the preprocessor, "
+                         "e.g. '--no_skip_ema --no_smooth_jerk'.")
     args = ap.parse_args()
 
-    # If --projector not explicitly provided, use default 16
+    # If --projector not explicitly provided, use default 20 (SC_notail+smooth)
     projector_explicit = args.projector is not None
     if args.projector is None:
-        args.projector = 16
+        args.projector = 20
 
     # ── Resolve paths ──
     hdf5 = os.path.abspath(args.hdf5)
     task_name = infer_task_name(hdf5)
     scripts_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # Root directory: append _v{N} only when --projector explicitly provided
+    # Root directory: always use {task_name}_demo — no version suffix
     if args.root_dir:
         root = os.path.abspath(args.root_dir)
-    elif projector_explicit:
-        root = os.path.join(scripts_dir, f"{task_name}_demo_v{args.projector}")
     else:
         root = os.path.join(scripts_dir, f"{task_name}_demo")
 
@@ -245,11 +290,15 @@ def main():
     print()
 
     # ══════════════════════════════════════════════════════════════
-    #  Step 1: Preprocess
+    #  Step 1: Preprocess  (may be re-run during reprocess cycles)
     # ══════════════════════════════════════════════════════════════
-    if "preprocess" in args.steps:
+    def _do_preprocess():
+        pp_script = {5: "A_preprocess_human_demo_5.py",
+                     6: "A_preprocess_human_demo_6.py",
+                     }.get(args.preprocessor_version,
+                           f"A_preprocess_human_demo_{args.preprocessor_version}.py")
         cmd = [
-            sys.executable, "A_preprocess_human_demo.py",
+            sys.executable, pp_script,
             "--hdf5", hdf5,
             "--suite", args.suite,
             "--demo_idx", str(args.demo_idx),
@@ -257,70 +306,168 @@ def main():
             "--out_dir", humanized_demo_dir,
             "--out_name", "humanized",
         ]
-        run_cmd(cmd, "PREPROCESS (humanize demo)")
+        # Append extra preprocess args (e.g. --no_skip_ema --no_smooth_jerk)
+        if args.preprocess_args:
+            import shlex
+            cmd += shlex.split(args.preprocess_args)
+        run_cmd(cmd, f"PREPROCESS (humanize demo — preprocessor v{args.preprocessor_version})")
+
+    if "preprocess" in args.steps:
+        _do_preprocess()
 
     # ══════════════════════════════════════════════════════════════
-    #  Step 2: Replay
+    #  Step 2: Replay  (with retry logic)
     # ══════════════════════════════════════════════════════════════
+    hum_replay_attempts = 0
+    hum_reprocess_cycles = 0
+    hum_replay_success = False
+    orig_replay_attempts = 0
+    orig_replay_success = False
+
     if "replay" in args.steps:
         do_humanized = args.replay_mode in ("humanized", "both")
         do_original  = args.replay_mode in ("original", "both")
 
-        # ── Humanized replay ──
+        max_retries = args.max_replay_retries
+        max_cycles = args.max_reprocess_cycles
+
+        # ── Humanized replay with retry + reprocess cycles ──
         if do_humanized:
             if not os.path.isfile(humanized_npz):
                 print(f"[WARN] {humanized_npz} not found — skipping humanized replay.")
                 print(f"       Run with --steps preprocess first.")
             else:
-                cmd = [
+                success_file = os.path.join(humanized_demo_dir,
+                                            f"success_demo_{args.demo_idx}.txt")
+
+                for cycle in range(1, max_cycles + 1):
+                    hum_reprocess_cycles = cycle
+
+                    # Replay up to max_retries times
+                    for attempt in range(1, max_retries + 1):
+                        hum_replay_attempts += 1
+                        print(f"\n  [Humanized replay] cycle {cycle}/{max_cycles}, "
+                              f"attempt {attempt}/{max_retries} "
+                              f"(total attempts: {hum_replay_attempts})")
+
+                        cmd = [
+                            sys.executable, "A_libero_joint_replay.py",
+                            "--hdf5", hdf5,
+                            "--suite", args.suite,
+                            "--demo_idx", str(args.demo_idx),
+                            "--control_freq", str(args.control_freq),
+                            "--speed", str(args.speed),
+                            "--humanized_npz", humanized_npz,
+                            "--out_video", video_path,
+                            "--out_success_dir", humanized_demo_dir,
+                        ]
+                        if args.no_save_views:
+                            cmd.append("--no_save_views")
+                        elif args.save_views:
+                            cmd += ["--save_views"] + args.save_views
+                        if args.collect_obs:
+                            cmd.append("--collect_obs")
+                        else:
+                            cmd.append("--no_collect_obs")
+                        if args.kp_overshoot is not None:
+                            cmd += ["--kp_overshoot", str(args.kp_overshoot)]
+                        if args.clip_margin is not None:
+                            cmd += ["--clip_margin", str(args.clip_margin)]
+                        if args.inner_kp is not None:
+                            cmd += ["--inner_kp", str(args.inner_kp)]
+                        if args.inner_kd is not None:
+                            cmd += ["--inner_kd", str(args.inner_kd)]
+                        if args.output_max_scale is not None:
+                            cmd += ["--output_max_scale", str(args.output_max_scale)]
+                        if args.use_feedforward:
+                            cmd.append("--use_feedforward")
+
+                        ok = run_cmd(cmd, f"REPLAY humanized (cycle {cycle}, attempt {attempt})",
+                                     allow_fail=True)
+                        if not ok:
+                            continue
+
+                        # Check success file
+                        if _check_success_file(success_file, "task_success"):
+                            hum_replay_success = True
+                            print(f"  [Humanized replay] SUCCESS on cycle {cycle}, attempt {attempt}")
+                            break
+                        else:
+                            print(f"  [Humanized replay] FAIL on cycle {cycle}, attempt {attempt}")
+
+                    if hum_replay_success:
+                        break
+
+                    # If all retries failed and more cycles remain, reprocess
+                    if cycle < max_cycles:
+                        print(f"\n  [Reprocess] Cycle {cycle} exhausted, "
+                              f"re-running preprocess for cycle {cycle+1}...")
+                        _do_preprocess()
+
+                # Record attempt info
+                _append_attempt_info(
+                    os.path.join(humanized_demo_dir,
+                                 f"success_demo_{args.demo_idx}.txt"),
+                    "hum_replay",
+                    hum_replay_attempts,
+                    hum_replay_success,
+                )
+
+                if not hum_replay_success:
+                    print(f"\n  [Humanized replay] GAVE UP after {hum_replay_attempts} "
+                          f"total attempts ({max_cycles} cycles × {max_retries} retries)")
+
+        # ── Original demo replay with retries ──
+        if do_original:
+            tmp_orig_dir = os.path.join(humanized_demo_dir, "_tmp_orig_replay")
+            os.makedirs(tmp_orig_dir, exist_ok=True)
+
+            for attempt in range(1, max_retries + 1):
+                orig_replay_attempts = attempt
+                print(f"\n  [Original replay] attempt {attempt}/{max_retries}")
+
+                cmd_orig = [
                     sys.executable, "A_libero_joint_replay.py",
                     "--hdf5", hdf5,
                     "--suite", args.suite,
                     "--demo_idx", str(args.demo_idx),
                     "--control_freq", str(args.control_freq),
                     "--speed", str(args.speed),
-                    "--humanized_npz", humanized_npz,
-                    "--out_video", video_path,
-                    "--out_success_dir", humanized_demo_dir,
+                    "--out_video", video_original_path,
+                    "--out_success_dir", tmp_orig_dir,
+                    "--no_save_views",
+                    "--no_collect_obs",
                 ]
-                # Pass --save_views or --no_save_views
-                if args.no_save_views:
-                    cmd.append("--no_save_views")
-                elif args.save_views:
-                    cmd += ["--save_views"] + args.save_views
-                if args.collect_obs:
-                    cmd.append("--collect_obs")
-                else:
-                    cmd.append("--no_collect_obs")
-                run_cmd(cmd, "REPLAY (sim joint replay — humanized)")
+                ok = run_cmd(cmd_orig,
+                             f"REPLAY original (attempt {attempt})",
+                             allow_fail=True)
 
-        # ── Original demo replay ──
-        if do_original:
-            # Use a temp dir for success/npz output, then merge success into
-            # the humanized success file.
-            tmp_orig_dir = os.path.join(humanized_demo_dir, "_tmp_orig_replay")
-            os.makedirs(tmp_orig_dir, exist_ok=True)
-            cmd_orig = [
-                sys.executable, "A_libero_joint_replay.py",
-                "--hdf5", hdf5,
-                "--suite", args.suite,
-                "--demo_idx", str(args.demo_idx),
-                "--control_freq", str(args.control_freq),
-                "--speed", str(args.speed),
-                "--out_video", video_original_path,
-                "--out_success_dir", tmp_orig_dir,
-                "--no_save_views",
-                "--no_collect_obs",
-            ]
-            run_cmd(cmd_orig, "REPLAY (sim joint replay — original demo)")
+                if ok:
+                    tmp_success = os.path.join(tmp_orig_dir,
+                                               f"success_demo_{args.demo_idx}.txt")
+                    if _check_success_file(tmp_success, "task_success"):
+                        orig_replay_success = True
+                        print(f"  [Original replay] SUCCESS on attempt {attempt}")
+                        break
+                    else:
+                        print(f"  [Original replay] FAIL on attempt {attempt}")
 
             # Merge original demo success into the humanized success file
-            tmp_success = os.path.join(tmp_orig_dir, f"success_demo_{args.demo_idx}.txt")
-            target_success = os.path.join(humanized_demo_dir, f"success_demo_{args.demo_idx}.txt")
+            tmp_success = os.path.join(tmp_orig_dir,
+                                       f"success_demo_{args.demo_idx}.txt")
+            target_success = os.path.join(humanized_demo_dir,
+                                          f"success_demo_{args.demo_idx}.txt")
             _merge_demo_replay_success(tmp_success, target_success)
 
-            # Clean up temp dir (remove npz + success file)
+            # Record original attempt info
+            _append_attempt_info(target_success, "orig_replay",
+                                 orig_replay_attempts, orig_replay_success)
+
+            # Clean up temp dir
             shutil.rmtree(tmp_orig_dir, ignore_errors=True)
+
+            if not orig_replay_success:
+                print(f"\n  [Original replay] GAVE UP after {orig_replay_attempts} attempts")
 
     # ══════════════════════════════════════════════════════════════
     #  Step 3: Sim View (replay smooth joint_states_sim)

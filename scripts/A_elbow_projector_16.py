@@ -125,15 +125,14 @@ class HumanElbowProjector:
         forearm_len_m: float   = 0.384,
         map_fn: Optional[SoechtingMap] = None,
         # ── optimisation ──
-        max_iters: int     = 500,
-        fine_iters: int    = 300,
+        max_iters: int     = 100,   # warm-start converges fast; 100+50 ≈ 500+300 quality
+        fine_iters: int    = 50,
         damping: float     = 1e-6,
         step_clip: float   = 0.05,
         # ── weights ──
         w_elbow: float     = 8.0,       # SOAq+SOAx+EEA: push elbow→Soechting
         w_link7: float     = 6.0,       # keep link7 near demo's link7
         w_limit: float     = 20.0,      # HJL: human joint limits
-        w_table: float     = 15.0,      # elbow above table
         w_posture: float   = 0.05,      # gentle stay-near-demo
         # ── v16: per-joint preference for link7 gradient ──
         link7_j5_boost: float  = 2.5,   # amplify J5 response to link7 error
@@ -146,7 +145,6 @@ class HumanElbowProjector:
         w_temporal: float      = 0.0,   # temporal continuity weight (0=off)
         temporal_j5_scale: float = 3.0, # extra temporal damping for J5
         # ── constraints ──
-        min_elbow_z: Optional[float] = None,
         tcp_tol: float     = 1e-6,      # 1 μm
     ):
         self.arm_joint_names = list(arm_joint_names)
@@ -168,7 +166,6 @@ class HumanElbowProjector:
         self.w_elbow   = w_elbow
         self.w_link7   = w_link7
         self.w_limit   = w_limit
-        self.w_table   = w_table
         self.w_posture = w_posture
 
         # v16: per-joint weight mask for link7 gradient
@@ -194,7 +191,6 @@ class HumanElbowProjector:
             1.0,                 # J7
         ])
 
-        self.min_elbow_z = min_elbow_z
         self.tcp_tol     = tcp_tol
 
         self._prev_q   = None          # warm-start state
@@ -255,27 +251,8 @@ class HumanElbowProjector:
             self.eff_lo[6] = self.robot_lo[6]
             self.eff_hi[6] = self.robot_hi[6]
 
-        # [REMOVED] Table-clamp disabled: the Soechting model already
-        # predicts reasonable elbow heights, and the clamp target
-        # (table + 0.05 m) disagrees with the evaluator's unclamped
-        # Soechting reference, worsening SOAx/EEA for reach-down tasks.
-        # if self.min_elbow_z is None:
-        #     self._detect_table_height(model, data)
-
         self._prev_q   = None
         self._prev_ref = None
-
-    # ──────────────────────────────────────────────────────
-
-    def _detect_table_height(self, model, data):
-        mujoco.mj_forward(model, data)
-        for name in ["table", "table_visual", "counter", "main_table"]:
-            bid = mujoco.mj_name2id(
-                model, mujoco.mjtObj.mjOBJ_BODY, name)
-            if bid >= 0:
-                self.min_elbow_z = float(data.xpos[bid][2]) + 0.05
-                return
-        self.min_elbow_z = 0.85
 
     # ══════════════════════════════════════════════════════
     #  Soechting model  (returns ideal elbow POSITION only)
@@ -424,11 +401,6 @@ class HumanElbowProjector:
 
             if E_soech is not None:
                 E_soech_last = E_soech.copy()
-
-                # [REMOVED] Table-clamp on Soechting target disabled.
-                # if self.min_elbow_z is not None:
-                #     E_soech[2] = max(E_soech[2], self.min_elbow_z)
-
                 J_elbow = self._jac_pos(model, data, self.elbow_id)
                 e_elbow = E_soech - E
                 grad += self.w_elbow * (J_elbow.T @ e_elbow)
@@ -443,18 +415,6 @@ class HumanElbowProjector:
             e_link7 = W7_demo - W7
             raw_link7_grad = J_link7.T @ e_link7          # (7,)
             grad += self.w_link7 * (self.link7_joint_pref * raw_link7_grad)
-
-            # ── Elbow above table (explicit push) ── [REMOVED]
-            # Table push disabled: elbow naturally stays well above
-            # collision risk (libero_10 min elbow is +0.10 m above table;
-            # libero_object link4 sits at ~0.5 m, far below table surface
-            # at 0.8 m — the clamp was impossible to satisfy and only
-            # distorted the trajectory).
-            # if self.min_elbow_z is not None and E[2] < self.min_elbow_z:
-            #     J_elb = self._jac_pos(model, data, self.elbow_id)
-            #     e_z   = np.array([0.0, 0.0,
-            #                       self.min_elbow_z - E[2]])
-            #     grad += self.w_table * (J_elb.T @ e_z)
 
             # ── HJL: push toward human limits ──
             grad += self.w_limit * self._limit_grad(qa)

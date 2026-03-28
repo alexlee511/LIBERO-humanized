@@ -1,25 +1,30 @@
 # A_elbow_projector_17.py
 # ──────────────────────────────────────────────────────────────
-# Human-like elbow projector v17 — v16 + acceleration continuity
-# + global trajectory smoothing  (with J5-J7 drift fixes)
+# Human-like elbow projector v17 — v16 + approach-aware orientation
 #
-# Combines:
-#   v16  — Soechting Cartesian elbow + link7 soft constraint
-#           + J5-preferring link7 gradient mask
-#   v15  — Per-frame acceleration continuity gradient (w_accel)
-#           + smooth_trajectory() global post-processing
-#           (SG filter + min-jerk QP + TCP IK fix)
+# Based on v16 (J5-preferring link7 constraint).
 #
-# Includes all four J5-J7 drift fixes from v13/v15:
-#   1. w_posture_wrist — stronger posture pull on J5-J7
-#   2. per-joint correction clamp (max_corr_deg) in null-space
-#   3. w_accel only applies to J1-J4 (mask out J5-J7)
-#   4. smooth_trajectory smooths q_human directly (no demo ref)
+# KEY CHANGE vs v16:
+#   v16 uses a fixed link7 soft-constraint weight throughout the
+#   trajectory.  During manipulation phases (pick, place, switch),
+#   the TCP orientation MUST be close to the original demo for the
+#   task to succeed — a tilted gripper misses grasps.
 #
-# Key differences from v15:
-#   • J5-preferring link7 gradient mask (from v16)
-#   • During switch-turning etc., the optimizer prefers J5
-#     adjustments → elbow stays closer to Soechting → better EEA/SOAx
+#   v17 accepts a per-frame "approach_blend" (0.0–1.0) that
+#   indicates proximity to a manipulation event (detected by
+#   the preprocessor via TCP speed + gripper transitions):
+#
+#     approach_blend = 0.0 : free movement → identical to v16
+#     approach_blend = 1.0 : critical manipulation → stronger
+#                            link7 constraint + more J1-J4 freedom
+#
+#   Concretely:
+#     • w_link7 scales up by (1 + approach_link7_boost * blend)
+#     • link7_j14_damp increases toward 1.0 (allow global
+#       orientation correction, not just J5)
+#     • w_posture scales up (stay closer to demo near grasps)
+#
+# Everything else identical to v16.
 # ──────────────────────────────────────────────────────────────
 
 from __future__ import annotations
@@ -66,11 +71,6 @@ HUMAN_LIMITS_RAD = [
     (np.deg2rad(lo), np.deg2rad(hi)) for lo, hi in HUMAN_LIMITS_DEG
 ]
 
-
-# ═══════════════════════════════════════════════════════════════
-#  Arm-length constants
-# ═══════════════════════════════════════════════════════════════
-
 L_UPPER = 0.316
 L_FORE  = 0.384
 L_TOTAL = L_UPPER + L_FORE
@@ -85,42 +85,6 @@ def _muj2med(v):
 
 def _med2muj(v):
     return np.array([v[1], -v[0], v[2]], dtype=np.float64)
-
-
-# ═══════════════════════════════════════════════════════════════
-#  Savitzky-Golay helpers
-# ═══════════════════════════════════════════════════════════════
-
-def _savgol_coeffs(window_length: int, polyorder: int) -> np.ndarray:
-    half = window_length // 2
-    x = np.arange(-half, half + 1, dtype=np.float64)
-    A = np.vander(x, polyorder + 1, increasing=True)
-    ATA_inv = np.linalg.inv(A.T @ A)
-    return (ATA_inv @ A.T)[0]
-
-
-def _savgol_filter_2d(signal: np.ndarray, window_length: int = 11,
-                      polyorder: int = 3) -> np.ndarray:
-    T, D = signal.shape
-    half = window_length // 2
-    coeffs = _savgol_coeffs(window_length, polyorder)
-    result = signal.copy()
-    for t in range(half, T - half):
-        result[t] = coeffs @ signal[t - half : t + half + 1]
-    return result
-
-
-# ═══════════════════════════════════════════════════════════════
-#  Min-jerk quadratic solver helpers
-# ═══════════════════════════════════════════════════════════════
-
-def _build_jerk_matrix(T: int) -> np.ndarray:
-    c = np.array([-1.0, 3.0, -3.0, 1.0])
-    block = np.outer(c, c)
-    DtD = np.zeros((T, T))
-    for i in range(T - 3):
-        DtD[i:i+4, i:i+4] += block
-    return DtD
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -141,25 +105,31 @@ class HumanElbowProjector:
         forearm_len_m: float   = 0.384,
         map_fn: Optional[SoechtingMap] = None,
         # ── optimisation ──
-        max_iters: int     = 500,
-        fine_iters: int    = 300,
+        max_iters: int     = 100,   # warm-start converges fast; 100+50 ≈ 500+300 quality
+        fine_iters: int    = 50,
         damping: float     = 1e-6,
         step_clip: float   = 0.05,
-        # ── weights ──
+        # ── weights (baseline, same as v16) ──
         w_elbow: float     = 8.0,
         w_link7: float     = 6.0,
         w_limit: float     = 20.0,
-        w_table: float     = 15.0,
         w_posture: float   = 0.05,
-        w_posture_wrist: float = 2.0,    # FIX1
-        w_accel: float     = 3.0,
-        max_corr_deg: float = 30.0,      # FIX2
-        # ── v16/v17: per-joint preference for link7 gradient ──
+        # ── v16: per-joint preference for link7 gradient ──
         link7_j5_boost: float  = 2.5,
         link7_j14_damp: float  = 0.3,
         link7_j67_scale: float = 1.0,
+        # ── v16-fix: temporal continuity ──
+        w_temporal: float      = 0.0,
+        temporal_j5_scale: float = 3.0,
+        # ── v17: TCP orientation matching ──
+        w_ori: float = 0.0,                   # baseline orientation weight (0 = off in free motion)
+        approach_ori_boost: float = 8.0,      # orientation weight at blend=1 (approach/grip phases)
+        # ── v17: approach-aware orientation boost ──
+        approach_link7_boost: float = 1.5,   # multiplier increase at blend=1 (was 3.0)
+        approach_j14_restore: float = 0.3,   # how much to restore j14 toward 1.0 (was 0.7)
+        approach_posture_boost: float = 2.0, # multiplier increase for w_posture (was 3.0)
+        approach_elbow_damp: float = 0.8,    # reduce w_elbow to this fraction at blend=1
         # ── constraints ──
-        min_elbow_z: Optional[float] = None,
         tcp_tol: float     = 1e-6,
     ):
         self.arm_joint_names = list(arm_joint_names)
@@ -181,29 +151,37 @@ class HumanElbowProjector:
         self.w_elbow   = w_elbow
         self.w_link7   = w_link7
         self.w_limit   = w_limit
-        self.w_table   = w_table
-        self.w_posture       = w_posture
-        self.w_posture_wrist = w_posture_wrist
-        self.w_accel         = w_accel
-        self.max_corr_rad    = np.deg2rad(max_corr_deg)
+        self.w_posture = w_posture
 
-        # v16/v17: per-joint weight mask for link7 gradient
+        # v16 baseline preferences
+        self.link7_j5_boost  = link7_j5_boost
+        self.link7_j14_damp  = link7_j14_damp
+        self.link7_j67_scale = link7_j67_scale
         self.link7_joint_pref = np.array([
-            link7_j14_damp,
-            link7_j14_damp,
-            link7_j14_damp,
-            link7_j14_damp,
-            link7_j5_boost,     # J5 ← prefer wrist-bend
-            link7_j67_scale,
-            link7_j67_scale,
+            link7_j14_damp, link7_j14_damp, link7_j14_damp, link7_j14_damp,
+            link7_j5_boost, link7_j67_scale, link7_j67_scale,
         ])
 
-        self.min_elbow_z = min_elbow_z
+        # temporal continuity (v16-fix)
+        self.w_temporal = w_temporal
+        self.temporal_mask = np.array([
+            1.0, 1.0, 1.0, 1.0, temporal_j5_scale, 1.0, 1.0,
+        ])
+
+        # v17 TCP orientation
+        self.w_ori = w_ori
+        self.approach_ori_boost = approach_ori_boost
+
+        # v17 approach-aware parameters
+        self.approach_link7_boost   = approach_link7_boost
+        self.approach_j14_restore   = approach_j14_restore
+        self.approach_posture_boost = approach_posture_boost
+        self.approach_elbow_damp    = approach_elbow_damp
+
         self.tcp_tol     = tcp_tol
 
         self._prev_q   = None
         self._prev_ref = None
-        self._prev_q2  = None
 
     # ──────────────────────────────────────────────────────
     #  bind
@@ -259,60 +237,31 @@ class HumanElbowProjector:
             self.eff_lo[6] = self.robot_lo[6]
             self.eff_hi[6] = self.robot_hi[6]
 
-        if self.min_elbow_z is None:
-            self._detect_table_height(model, data)
-
         self._prev_q   = None
         self._prev_ref = None
-        self._prev_q2  = None
 
     # ──────────────────────────────────────────────────────
-
-    def _detect_table_height(self, model, data):
-        mujoco.mj_forward(model, data)
-        for name in ["table", "table_visual", "counter", "main_table"]:
-            bid = mujoco.mj_name2id(
-                model, mujoco.mjtObj.mjOBJ_BODY, name)
-            if bid >= 0:
-                self.min_elbow_z = float(data.xpos[bid][2]) + 0.05
-                return
-        self.min_elbow_z = 0.85
-
-    # ══════════════════════════════════════════════════════
-    #  Soechting model
-    # ══════════════════════════════════════════════════════
 
     def _soechting_elbow(self, S, W):
         v_muj = W - S
         v_med = _muj2med(v_muj)
-
         r_actual = np.linalg.norm(v_med)
         if r_actual < 1e-8:
             return None
-
         r_cm = r_actual * (60.0 / L_TOTAL)
-
         phi = np.arctan2(v_med[1], -v_med[2]) * 180.0 / np.pi
         chi = np.arcsin(
             np.clip(v_med[0] / r_actual, -1, 1)) * 180.0 / np.pi
-
         q_eu_d, q_yu_d = self.map_fn(r_cm, phi, chi)
         q_eu = np.deg2rad(q_eu_d)
         q_yu = np.deg2rad(q_yu_d)
-
         lu_med = np.array([
             np.sin(q_eu) * np.sin(q_yu),
             np.sin(q_eu) * np.cos(q_yu),
             -np.cos(q_eu),
         ])
         lu_muj = _med2muj(lu_med)
-        E_pred = S + L_UPPER * lu_muj
-
-        return E_pred
-
-    # ══════════════════════════════════════════════════════
-    #  Jacobian helper
-    # ══════════════════════════════════════════════════════
+        return S + L_UPPER * lu_muj
 
     def _jac_pos(self, model, data, body_id):
         Jp = np.zeros((3, model.nv))
@@ -320,19 +269,44 @@ class HumanElbowProjector:
         mujoco.mj_jacBody(model, data, Jp, Jr, body_id)
         return Jp[:, self.dof_adrs]
 
-    # ══════════════════════════════════════════════════════
-    #  Limit barrier gradient
-    # ══════════════════════════════════════════════════════
+    def _jac_rot(self, model, data, body_id):
+        """Rotational Jacobian for a body (3 × n_arm)."""
+        Jp = np.zeros((3, model.nv))
+        Jr = np.zeros((3, model.nv))
+        mujoco.mj_jacBody(model, data, Jp, Jr, body_id)
+        return Jr[:, self.dof_adrs]
+
+    @staticmethod
+    def _ori_error(R_target, R_current):
+        """Compute orientation error as a 3D rotation vector.
+
+        Given target and current 3×3 rotation matrices, returns
+        the axis-angle vector (ω) such that R_target ≈ exp(ω) @ R_current.
+        """
+        R_err = R_target @ R_current.T
+        # Extract axis-angle from rotation matrix
+        trace = np.clip(R_err.trace(), -1.0, 3.0)
+        angle = np.arccos(np.clip((trace - 1.0) / 2.0, -1.0, 1.0))
+        if angle < 1e-8:
+            return np.zeros(3)
+        # Use the skew-symmetric part
+        w = np.array([
+            R_err[2, 1] - R_err[1, 2],
+            R_err[0, 2] - R_err[2, 0],
+            R_err[1, 0] - R_err[0, 1],
+        ])
+        w_norm = np.linalg.norm(w)
+        if w_norm < 1e-10:
+            return np.zeros(3)
+        return (angle / w_norm) * w
 
     def _limit_grad(self, q_arm):
         n = len(q_arm)
         g = np.zeros(n)
         margin = np.deg2rad(5.0)
-
         for i in range(min(6, n)):
             lo = self.eff_lo[i]
             hi = self.eff_hi[i]
-
             if q_arm[i] < lo:
                 d = lo - q_arm[i]
                 g[i] = d + 3.0 * d * d
@@ -343,18 +317,61 @@ class HumanElbowProjector:
                 g[i] = (lo + margin - q_arm[i]) * 0.5
             elif q_arm[i] > hi - margin:
                 g[i] = -(q_arm[i] - (hi - margin)) * 0.5
-
         return g
 
     # ══════════════════════════════════════════════════════
-    #  project  —  main entry point
+    #  _compute_approach_weights — v17 adaptive weighting
     # ══════════════════════════════════════════════════════
 
-    def project(self, sim_or_model, qpos_in=None, return_debug=True):
+    def _compute_approach_weights(self, approach_blend):
+        """Compute effective weights given approach_blend (0-1).
+
+        Returns:
+            w_link7_eff: effective link7 weight
+            link7_pref_eff: effective per-joint preference for link7
+            w_elbow_eff: effective elbow weight
+            w_posture_eff: effective posture weight
         """
-        v17 = v16 (J5-preferring link7) + accel continuity + drift fixes.
+        b = float(np.clip(approach_blend, 0.0, 1.0))
+
+        # Link7 weight: increases during approach
+        w_link7_eff = self.w_link7 * (1.0 + self.approach_link7_boost * b)
+
+        # Per-joint preference: during approach, allow J1-J4 to contribute more
+        # by moving j14_damp toward 1.0
+        j14_eff = self.link7_j14_damp + self.approach_j14_restore * (1.0 - self.link7_j14_damp) * b
+        link7_pref_eff = np.array([
+            j14_eff, j14_eff, j14_eff, j14_eff,
+            self.link7_j5_boost, self.link7_j67_scale, self.link7_j67_scale,
+        ])
+
+        # Elbow weight: slightly reduced during approach to prioritize orientation
+        w_elbow_eff = self.w_elbow * (1.0 - (1.0 - self.approach_elbow_damp) * b)
+
+        # Posture prior: stronger during approach (stay near demo)
+        w_posture_eff = self.w_posture * (1.0 + self.approach_posture_boost * b)
+
+        # Orientation weight: zero in free motion, ramps up during approach
+        w_ori_eff = self.w_ori + self.approach_ori_boost * b
+
+        return w_link7_eff, link7_pref_eff, w_elbow_eff, w_posture_eff, w_ori_eff
+
+    # ══════════════════════════════════════════════════════
+    #  project — main entry point (v17)
+    # ══════════════════════════════════════════════════════
+
+    def project(self, sim_or_model, qpos_in=None, return_debug=True,
+                approach_blend=0.0):
+        """
+        Project a demo joint configuration to a more human-like one.
+
+        v17 additions:
+        • approach_blend (float 0-1): proximity to manipulation event.
+          0.0 = free movement (identical to v16)
+          1.0 = critical manipulation phase (stronger orientation constraint)
         """
 
+        # ─── unwrap model / data ───
         if isinstance(sim_or_model, tuple):
             model, data = sim_or_model
         else:
@@ -369,10 +386,16 @@ class HumanElbowProjector:
         I_n = np.eye(n)
         I_3 = np.eye(3)
 
+        # ─── compute approach-adaptive weights ───
+        w_link7_eff, link7_pref_eff, w_elbow_eff, w_posture_eff, w_ori_eff = \
+            self._compute_approach_weights(approach_blend)
+
+        # ─── save full qpos, inject demo arm joints ───
         q = data.qpos.copy()
         if qpos_in is not None:
             q[self.qpos_adrs] = qpos_in
 
+        # ─── demo FK ───
         data.qpos[:] = q
         mujoco.mj_forward(model, data)
 
@@ -381,20 +404,18 @@ class HumanElbowProjector:
         W6_demo     = data.xpos[self.wrist_id].copy()
         E_demo      = data.xpos[self.elbow_id].copy()
 
+        # ─── v17: save demo TCP orientation (rotation matrix) ───
+        R_tcp_demo  = data.xmat[self.tcp_id].reshape(3, 3).copy()
+
         q_ref = q[self.qpos_adrs].copy()
 
-        # ─── starting point: delta-tracking warm-start ───
+        # ─── warm-start ───
         if self._prev_q is not None and self._prev_ref is not None:
             delta_demo = q_ref - self._prev_ref
             qa = self._prev_q + delta_demo
             qa = np.clip(qa, self.robot_lo, self.robot_hi)
         else:
             qa = q_ref.copy()
-
-        # ─── Velocity prediction for acceleration continuity ───
-        has_accel = (self._prev_q is not None and self._prev_q2 is not None)
-        if has_accel:
-            q_vel_pred = 2.0 * self._prev_q - self._prev_q2
 
         E_soech_last = None
 
@@ -413,51 +434,43 @@ class HumanElbowProjector:
 
             e_tcp = tcp_target - tcp_pos
 
+            # ── Soechting ideal elbow ──
             E_soech = self._soechting_elbow(S, W6)
 
+            # ── build human-likeness gradient ──
             grad = np.zeros(n)
 
             if E_soech is not None:
                 E_soech_last = E_soech.copy()
-
-                if self.min_elbow_z is not None:
-                    E_soech[2] = max(E_soech[2], self.min_elbow_z)
-
                 J_elbow = self._jac_pos(model, data, self.elbow_id)
                 e_elbow = E_soech - E
-                grad += self.w_elbow * (J_elbow.T @ e_elbow)
+                grad += w_elbow_eff * (J_elbow.T @ e_elbow)
 
-            # ── v16/v17: link7 soft constraint with J5-preferring mask ──
+            # ── v17: link7 constraint with approach-adaptive weighting ──
             J_link7 = self._jac_pos(model, data, self.link7_id)
             e_link7 = W7_demo - W7
             raw_link7_grad = J_link7.T @ e_link7
-            grad += self.w_link7 * (self.link7_joint_pref * raw_link7_grad)
+            grad += w_link7_eff * (link7_pref_eff * raw_link7_grad)
 
-            # ── Elbow above table ──
-            if self.min_elbow_z is not None and E[2] < self.min_elbow_z:
-                J_elb = self._jac_pos(model, data, self.elbow_id)
-                e_z   = np.array([0.0, 0.0,
-                                  self.min_elbow_z - E[2]])
-                grad += self.w_table * (J_elb.T @ e_z)
+            # ── v17: TCP orientation constraint (approach-adaptive) ──
+            if w_ori_eff > 1e-6:
+                R_tcp_cur = data.xmat[self.tcp_id].reshape(3, 3)
+                e_ori = self._ori_error(R_tcp_demo, R_tcp_cur)
+                Jr_tcp = self._jac_rot(model, data, self.tcp_id)
+                grad += w_ori_eff * (Jr_tcp.T @ e_ori)
 
-            # ── HJL ──
+            # ── HJL: push toward human limits ──
             grad += self.w_limit * self._limit_grad(qa)
 
-            # ── posture prior (FIX1: strong J5-J7) ──
-            posture_err = q_ref - qa
-            posture_w = np.full(n, self.w_posture)
-            posture_w[4:] = self.w_posture_wrist
-            grad += posture_w * posture_err
+            # ── posture prior (approach-adaptive) ──
+            grad += w_posture_eff * (q_ref - qa)
 
-            # ── acceleration continuity (J1-J4 only, FIX3) ──
-            if has_accel:
-                accel_grad = self.w_accel * (q_vel_pred - qa)
-                accel_grad[4:] = 0.0
-                grad += accel_grad
+            # ── temporal continuity (v16-fix) ──
+            if self.w_temporal > 0 and self._prev_q is not None:
+                grad += self.w_temporal * self.temporal_mask * (self._prev_q - qa)
 
             # ── TCP null-space projection ──
             J_tcp = self._jac_pos(model, data, self.tcp_id)
-
             JJT    = J_tcp @ J_tcp.T + self.damping * I_3
             J_pinv = J_tcp.T @ np.linalg.solve(JJT, I_3)
             N      = I_n - J_pinv @ J_tcp
@@ -466,12 +479,6 @@ class HumanElbowProjector:
             dq = np.clip(dq, -self.step_clip, self.step_clip)
 
             qa += dq
-            qa = np.clip(qa, self.robot_lo, self.robot_hi)
-
-            # FIX2: per-joint correction clamp
-            qa = np.clip(qa,
-                         q_ref - self.max_corr_rad,
-                         q_ref + self.max_corr_rad)
             qa = np.clip(qa, self.robot_lo, self.robot_hi)
 
         # ═════════ Phase 2: Ultra-precise TCP correction ═════════
@@ -497,14 +504,12 @@ class HumanElbowProjector:
         data.qpos[:] = q
         mujoco.mj_forward(model, data)
 
-        final_tcp   = data.xpos[self.tcp_id].copy()
-        tcp_err     = float(np.linalg.norm(tcp_target - final_tcp))
+        final_tcp = data.xpos[self.tcp_id].copy()
+        tcp_err   = float(np.linalg.norm(tcp_target - final_tcp))
 
         if tcp_err > 1e-4:
             print(f"  [WARNING] TCP err = {tcp_err:.6f} m  (frame residual)")
 
-        # ─── update history ───
-        self._prev_q2  = self._prev_q.copy() if self._prev_q is not None else None
         self._prev_q   = qa.copy()
         self._prev_ref = q_ref.copy()
 
@@ -515,9 +520,19 @@ class HumanElbowProjector:
             W6_final = data.xpos[self.wrist_id].copy()
             W7_final = data.xpos[self.link7_id].copy()
 
-            dbg["tcp_err"]    = tcp_err
-            dbg["link7_err"]  = float(np.linalg.norm(W7_demo - W7_final))
-            dbg["wrist_err"]  = float(np.linalg.norm(W6_demo - W6_final))
+            dbg["tcp_err"]       = tcp_err
+            dbg["link7_err"]     = float(np.linalg.norm(W7_demo - W7_final))
+            dbg["wrist_err"]     = float(np.linalg.norm(W6_demo - W6_final))
+            dbg["approach_blend"] = float(approach_blend)
+            dbg["w_link7_eff"]   = float(w_link7_eff)
+            dbg["w_elbow_eff"]   = float(w_elbow_eff)
+            dbg["w_posture_eff"] = float(w_posture_eff)
+            dbg["w_ori_eff"]     = float(w_ori_eff)
+
+            # Orientation error (degrees)
+            R_tcp_final = data.xmat[self.tcp_id].reshape(3, 3)
+            e_ori_final = self._ori_error(R_tcp_demo, R_tcp_final)
+            dbg["ori_err_deg"] = float(np.linalg.norm(e_ori_final) * 180.0 / np.pi)
 
             if E_soech_last is not None:
                 dbg["elbow_err"] = float(
@@ -526,90 +541,3 @@ class HumanElbowProjector:
                 dbg["elbow_err"] = 0.0
 
         return q, dbg
-
-    # ══════════════════════════════════════════════════════
-    #  smooth_trajectory  —  global jerk minimisation
-    # ══════════════════════════════════════════════════════
-
-    def smooth_trajectory(
-        self,
-        q_human: np.ndarray,
-        q_demo:  np.ndarray,        # unused, kept for API compat
-        tcp_targets: np.ndarray,
-        *,
-        sg_window: int   = 11,
-        sg_order:  int   = 3,
-        lam: float       = 5.0,
-        n_rounds: int    = 2,
-        settle_frames: int = 5,
-        tcp_fix_iters: int = 200,
-        tcp_fix_tol: float = 1e-6,
-    ) -> np.ndarray:
-        """
-        Global trajectory smoothing — smooths q_human directly.
-        No reference to q_demo.
-        """
-        T = min(len(q_human), len(q_demo), len(tcp_targets))
-        n = q_human.shape[1]
-
-        # ─── Step 1: Savitzky-Golay directly on q_human ───
-        q_smooth = _savgol_filter_2d(q_human[:T].copy(), sg_window, sg_order)
-        q_smooth = np.clip(q_smooth, self.robot_lo, self.robot_hi)
-
-        lock = min(settle_frames + 3, T)
-        q_smooth[:lock] = q_human[:lock]
-
-        # ─── Step 2: Min-jerk QP solve per joint ───
-        DtD = _build_jerk_matrix(T)
-
-        for rnd in range(n_rounds):
-            big = 1e4 * max(lam, 1.0)
-            A = DtD + lam * np.eye(T)
-
-            for s in range(lock):
-                A[s, s] += big
-
-            q_opt = np.zeros((T, n))
-            for j in range(n):
-                b = lam * q_smooth[:, j].copy()
-                for s in range(lock):
-                    b[s] += big * q_smooth[s, j]
-                q_opt[:, j] = np.linalg.solve(A, b)
-
-            q_opt = np.clip(q_opt, self.robot_lo, self.robot_hi)
-
-            for t in range(T):
-                q_opt[t] = self._fix_tcp_one(
-                    q_opt[t], tcp_targets[t],
-                    max_iters=tcp_fix_iters, tol=tcp_fix_tol)
-
-            q_smooth = q_opt.copy()
-
-        return q_opt
-
-    # ══════════════════════════════════════════════════════
-    #  _fix_tcp_one
-    # ══════════════════════════════════════════════════════
-
-    def _fix_tcp_one(self, q_arm, tcp_target, max_iters=200, tol=1e-6):
-        model, data = self.model, self.data
-        qa = q_arm.copy()
-        I3 = np.eye(3)
-
-        for _ in range(max_iters):
-            data.qpos[:] = 0.0
-            data.qpos[:7] = qa[:7]
-            mujoco.mj_forward(model, data)
-
-            e = tcp_target - data.xpos[self.tcp_id]
-            if np.linalg.norm(e) < tol:
-                break
-
-            J = self._jac_pos(model, data, self.tcp_id)
-            JJT = J @ J.T + self.damping * I3
-            dq = J.T @ np.linalg.solve(JJT, e)
-            dq = np.clip(dq, -0.005, 0.005)
-            qa += dq
-            qa = np.clip(qa, self.robot_lo, self.robot_hi)
-
-        return qa

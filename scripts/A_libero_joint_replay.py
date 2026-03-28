@@ -438,11 +438,17 @@ def joints_target_to_action(
     g_cmd,          # ✅ 這是 delta cmd (normalized)
     action_dim,
     Kp=1.0,
+    dq_target=None,  # feedforward: q_human[t+1] - q_human[t], shape (7,)
 ):
     """
     Build normalized action for JOINT_POSITION controller:
       action[:7] = normalized dq in [-1,1]
       action[7]  = gripper cmd in [-1,1]
+    
+    If dq_target is provided (feedforward mode):
+      u = (Kp * dq_des + dq_target) / dq_max
+    This anticipates where the target will be next frame,
+    reducing steady-state tracking error for moving targets.
     """
     robot, ctrl = get_robot_and_controller(base_env)
 
@@ -463,10 +469,18 @@ def joints_target_to_action(
     else:
         dq_max = np.ones(7, dtype=np.float32) * 0.05
 
-    u = dq_des / dq_max
-    # u = np.clip(u, -1.0, 1.0).astype(np.float32)
-
-    # u = Kp * (dq_des / dq_max_demo)
+    # Kp > 1 commands overshoot so the PD controller converges faster.
+    # goal_qpos = q_cur + Kp * (q_target - q_cur), i.e. the controller
+    # aims past the target to compensate for its own tracking lag.
+    # 
+    # With feedforward (dq_target != None):
+    #   u = (Kp * dq_des + dq_target) / dq_max
+    #   After scale_action: goal = q_cur + Kp*(q_target-q_cur) + (q_human[t+1]-q_human[t])
+    #   This anticipates future target position, reducing tracking lag.
+    numerator = Kp * dq_des
+    if dq_target is not None:
+        numerator = numerator + np.array(dq_target, dtype=np.float32)
+    u = numerator / dq_max
     u = np.clip(u, -1.0, 1.0).astype(np.float32)
 
     action = np.zeros(action_dim, dtype=np.float32)
@@ -1075,6 +1089,49 @@ def main():
         action="store_false",
         help="Disable observation collection (faster replay for debug/eval only)."
     )
+    ap.add_argument(
+        "--kp_overshoot",
+        type=float,
+        default=2.5,
+        help="Outer-loop Kp overshoot factor for joint position controller (default: 2.5)"
+    )
+    ap.add_argument(
+        "--clip_margin",
+        type=float,
+        default=50.0,
+        help="Margin multiplier for dq_lim (output_max). Higher = less action clipping. "
+             "50=default, 1000=effectively no clip. Clipping truncates corrections "
+             "when tracking drift accumulates, causing TCP drift."
+    )
+    ap.add_argument(
+        "--inner_kp",
+        type=float,
+        default=120.0,
+        help="Inner PD controller proportional gain (default: 120.0). "
+             "Higher = stiffer tracking but may oscillate past ~130."
+    )
+    ap.add_argument(
+        "--inner_kd",
+        type=float,
+        default=None,
+        help="Inner PD controller derivative gain. Default: 2*sqrt(inner_kp) (critical damping). "
+             "Higher = more damped (less jerky but slower). Lower = underdamped (faster but oscillatory)."
+    )
+    ap.add_argument(
+        "--output_max_scale",
+        type=float,
+        default=None,
+        help="Scale factor for output_max on ALL joints. When set, replaces the default "
+             "joint-4-only 2x boost. E.g. --output_max_scale 2.0 gives all joints 2x output_max."
+    )
+    ap.add_argument(
+        "--use_feedforward",
+        action="store_true",
+        default=False,
+        help="Enable feedforward control: u = (Kp*error + dq_target)/dq_max where "
+             "dq_target = q_human[t+1] - q_human[t]. Anticipates target movement "
+             "to reduce tracking lag. Only effective with --humanized_npz."
+    )
     args = ap.parse_args()        
     
     env = None
@@ -1137,14 +1194,15 @@ def main():
                 f"humanized gripper commands shape {gripper_commands_human.shape} != demo {actions.shape}"
 
             print("[Info] Using humanized joint_states for replay:", joint_states.shape)
+
         else:
             print("[Info] Using original demo joint_states for replay")
 
 
         dq_max_demo = estimate_dq_scale_from_demo(joint_states, actions)
         print("[Info] dq_max_demo =", dq_max_demo)
-        dq_lim = dq_limits_from_joint_states(joint_states, margin=50.0)
-        print("[Info] dq_lim =", dq_lim)
+        dq_lim = dq_limits_from_joint_states(joint_states, margin=args.clip_margin)
+        print(f"[Info] dq_lim (margin={args.clip_margin}) =", dq_lim)
 
         ctrl_cfg = load_controller_config(default_controller="JOINT_POSITION")
         ctrl_cfg["output_max"] = dq_lim.tolist()
@@ -1218,7 +1276,7 @@ def main():
             bddl_file_name=bddl_path,
             robots=["Panda"],
             controller="JOINT_POSITION",          # ★ demo actions(7D) 最可能對應這個
-            # controller_configs=ctrl_cfg,
+            # controller_configs=ctrl_cfg,         # ★ can't pass here — env_wrapper creates its own
             gripper_types="default",
             has_renderer=args.render,
             has_offscreen_renderer=(not args.render) or args.collect_obs,
@@ -1279,10 +1337,27 @@ def main():
         ctrl.output_max = np.array(dq_lim, dtype=np.float32)
         ctrl.output_min = -np.array(dq_lim, dtype=np.float32)
         print("[Info] patched ctrl.output_max:", ctrl.output_max)
-        ctrl.output_max[3] *= 2.0   # j4 index=3
-        ctrl.output_min[3] *= 2.0
-        print("[Info] Modified patched ctrl.output_max:", ctrl.output_max)
+        if args.output_max_scale is not None:
+            # Scale ALL joints uniformly
+            ctrl.output_max *= args.output_max_scale
+            ctrl.output_min *= args.output_max_scale
+            print(f"[Info] output_max_scale={args.output_max_scale} applied to ALL joints")
+        else:
+            # Legacy: only joint 4 gets 2x
+            ctrl.output_max[3] *= 2.0   # j4 index=3
+            ctrl.output_min[3] *= 2.0
+        print("[Info] Final ctrl.output_max:", ctrl.output_max)
 
+        # NOTE: kp=500 tested but REGRESSED success rate (6/10 → 2/10).
+        # kp=120 found optimal via systematic sweep (see A_tracking_analysis.py):
+        #   kp=50 (default): orig 9/10, hum 4/7
+        #   kp=120:          orig 10/10, hum 4/7, total joint err halved
+        #   kp≥130:          regression begins
+        # Critically damped: kd = 2*sqrt(kp)
+        ctrl.kp = np.ones(7) * args.inner_kp
+        inner_kd = args.inner_kd if args.inner_kd is not None else 2.0 * np.sqrt(args.inner_kp)
+        ctrl.kd = np.ones(7) * inner_kd
+        print(f"[Info] Inner PD: kp={args.inner_kp}, kd={inner_kd:.2f}")
         
         # print("base_env =", type(base_env))
         # print("base_env.control_freq =", getattr(base_env, "control_freq", None))
@@ -1350,6 +1425,16 @@ def main():
         # A4: -176°/-4°
         # A6: -1°/215°
 
+        # Precompute feedforward velocity for entire trajectory
+        if args.use_feedforward and args.humanized_npz is not None:
+            # dq_target[t] = joint_states[t+1] - joint_states[t]  (target velocity)
+            _ff_vel = np.diff(joint_states, axis=0)  # (T-1, 7)
+            # For last frame, use zero feedforward
+            _ff_vel = np.vstack([_ff_vel, np.zeros((1, 7), dtype=np.float32)])
+            print(f"[Info] Feedforward enabled: precomputed dq_target shape={_ff_vel.shape}")
+        else:
+            _ff_vel = None
+
         for t in range(T):
             
             # === target ===
@@ -1364,6 +1449,9 @@ def main():
             else:
                 g_cmd_demo = actions[t][6]   # +1 / -1
 
+            # Feedforward: pass target velocity to controller
+            ff_t = _ff_vel[t] if _ff_vel is not None else None
+
             action = joints_target_to_action(
                 sim=sim,
                 base_env=base_env,
@@ -1373,7 +1461,8 @@ def main():
                 dq_max_demo=dq_max_demo,
                 g_cmd=g_cmd_demo,
                 action_dim=low.shape[0],
-                Kp=1.8,
+                Kp=args.kp_overshoot,
+                dq_target=ff_t,
             )
 
             obs, rew, done, info = env.step(action)

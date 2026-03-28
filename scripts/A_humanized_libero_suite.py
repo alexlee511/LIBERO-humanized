@@ -71,12 +71,11 @@ def infer_task_name(hdf5_path: str) -> str:
     return base
 
 
-def get_task_root(suite_root: str, task_name: str, projector_explicit: bool, projector: int) -> str:
-    """Return the per-task root dir inside the suite root."""
-    if projector_explicit:
-        return os.path.join(suite_root, f"{task_name}_demo_v{projector}")
-    else:
-        return os.path.join(suite_root, f"{task_name}_demo")
+def get_task_root(suite_root: str, task_name: str, projector_explicit: bool = False, projector: int = 20) -> str:
+    """Return the per-task root dir inside the suite root.
+    Always uses {task_name}_demo — no version suffix.
+    """
+    return os.path.join(suite_root, f"{task_name}_demo")
 
 
 def discover_tasks(suite: str, datasets_dir: str) -> list:
@@ -142,6 +141,8 @@ def parse_success(filepath):
         'success': None, 'success_step': None, 'total_steps': None,
         'demo_replay_success': None, 'demo_replay_success_step': None,
         'demo_replay_total_steps': None,
+        'hum_replay_attempts': None, 'hum_replay_final_success': None,
+        'orig_replay_attempts': None, 'orig_replay_final_success': None,
     }
     if not os.path.exists(filepath):
         return result
@@ -162,6 +163,20 @@ def parse_success(filepath):
                 result['demo_replay_success_step'] = int(val) if val not in ("None", "-1") else None
             elif line.startswith("demo_replay_total_steps="):
                 result['demo_replay_total_steps'] = int(line.split("=", 1)[1].strip())
+            elif line.startswith("hum_replay_attempts="):
+                try:
+                    result['hum_replay_attempts'] = int(line.split("=", 1)[1].strip())
+                except ValueError:
+                    pass
+            elif line.startswith("hum_replay_final_success="):
+                result['hum_replay_final_success'] = line.split("=", 1)[1].strip() == "True"
+            elif line.startswith("orig_replay_attempts="):
+                try:
+                    result['orig_replay_attempts'] = int(line.split("=", 1)[1].strip())
+                except ValueError:
+                    pass
+            elif line.startswith("orig_replay_final_success="):
+                result['orig_replay_final_success'] = line.split("=", 1)[1].strip() == "True"
     return result
 
 
@@ -195,7 +210,7 @@ def step_pipeline(args, hdf5_list):
     for task_i, hdf5 in enumerate(hdf5_list, start=1):
         task_name = infer_task_name(hdf5)
         task_root = get_task_root(args.suite_root, task_name,
-                                  args.projector is not None, args.projector or 16)
+                                  args.projector is not None, args.projector or 18)
 
         print(f"\n{'='*60}")
         print(f"  Task {task_i}/{n_tasks}: {task_name}")
@@ -224,6 +239,11 @@ def step_pipeline(args, hdf5_list):
             base_cmd += ["--save_views"] + args.save_views
         if not args.collect_obs:
             base_cmd.append("--no_collect_obs")
+        base_cmd += ["--max_replay_retries", str(args.max_replay_retries),
+                     "--max_reprocess_cycles", str(args.max_reprocess_cycles),
+                     "--preprocessor_version", str(args.preprocessor_version)]
+        if args.preprocess_args:
+            base_cmd += ["--preprocess_args", args.preprocess_args]
 
         # ── Build list of (cmd, label) to run for this task ──
         cmds_to_run = []
@@ -343,15 +363,17 @@ def step_aggregate(args, hdf5_list):
     # ── Collect data across all tasks ──
     all_human_rows = []    # every demo across all tasks
     all_demo_rows = []
+    all_sim_rows = []      # sim replay scores (humanized_sim)
     task_summaries = []    # per-task summary
 
     for hdf5 in hdf5_list:
         task_name = infer_task_name(hdf5)
         task_root = get_task_root(suite_root, task_name,
-                                  args.projector is not None, args.projector or 16)
+                                  args.projector is not None, args.projector or 18)
 
         human_rows = []
         demo_rows = []
+        sim_rows = []
 
         for demo_idx in range(args.num_demos):
             tag = f"demo_{demo_idx:02d}"
@@ -381,6 +403,10 @@ def step_aggregate(args, hdf5_list):
             row_h["noMJE"] = noMJE_h if noMJE_h else np.nan
             row_h["success"] = 1 if success else (0 if success is not None else np.nan)
             row_h["OVERALL"] = (1.0 if success else 0.0) * unified_h if success is not None else np.nan
+            # Attempt tracking
+            row_h["hum_replay_attempts"] = sinfo.get("hum_replay_attempts")
+            row_h["orig_replay_attempts"] = sinfo.get("orig_replay_attempts")
+            row_h["orig_replay_final_success"] = sinfo.get("orig_replay_final_success")
             human_rows.append(row_h)
 
             if metrics_d and unified_d is not None:
@@ -397,6 +423,25 @@ def step_aggregate(args, hdf5_list):
                     row_d["OVERALL"] = 1.0 * unified_d
                 demo_rows.append(row_d)
 
+            # Sim scores (humanized_sim — replay through controller)
+            eval_sim = os.path.join(eval_dir, "eval_sim")
+            metrics_s = parse_average_metrics(os.path.join(eval_sim, "average_metrics.txt"))
+            unified_s, noMJE_s = parse_average_unified(os.path.join(eval_sim, "average_unified.txt"))
+            if metrics_s and unified_s is not None:
+                row_s = {"task": task_name, "demo_idx": demo_idx}
+                for key in METRIC_KEYS:
+                    row_s[key] = metrics_s.get(f"m_{key}", np.nan)
+                row_s["UNIFIED"] = unified_s
+                row_s["noMJE"] = noMJE_s if noMJE_s else np.nan
+                # Sim replay uses same success as humanized
+                if success is not None:
+                    row_s["success"] = 1 if success else 0
+                    row_s["OVERALL"] = (1.0 if success else 0.0) * unified_s
+                else:
+                    row_s["success"] = np.nan
+                    row_s["OVERALL"] = np.nan
+                sim_rows.append(row_s)
+
         n_h = len(human_rows)
         if n_h == 0:
             print(f"[SKIP] {task_name}: no evaluation results")
@@ -405,6 +450,7 @@ def step_aggregate(args, hdf5_list):
         n_success = sum(1 for r in human_rows if r["success"] == 1)
         n_d = len(demo_rows)
         n_d_success = sum(1 for r in demo_rows if r.get("success", 1) == 1)
+        n_s = len(sim_rows)
 
         task_summary = {
             "task": task_name,
@@ -414,7 +460,20 @@ def step_aggregate(args, hdf5_list):
             "n_demo_total": n_d,
             "n_demo_success": n_d_success,
             "demo_success_rate": (n_d_success / n_d * 100) if n_d else 0.0,
+            "n_sim": n_s,
         }
+        # Attempt tracking per task
+        hum_attempts = [r["hum_replay_attempts"] for r in human_rows if r.get("hum_replay_attempts") is not None]
+        orig_attempts = [r["orig_replay_attempts"] for r in human_rows if r.get("orig_replay_attempts") is not None]
+        task_summary["hum_first_try_success"] = sum(1 for r in human_rows
+                                                     if r["success"] == 1 and r.get("hum_replay_attempts") == 1)
+        task_summary["hum_total_attempts"] = sum(hum_attempts) if hum_attempts else 0
+        task_summary["hum_avg_attempts"] = (sum(hum_attempts) / len(hum_attempts)) if hum_attempts else 0.0
+        task_summary["orig_first_try_success"] = sum(1 for r in human_rows
+                                                      if r.get("orig_replay_final_success") is True
+                                                      and r.get("orig_replay_attempts") == 1)
+        task_summary["orig_total_attempts"] = sum(orig_attempts) if orig_attempts else 0
+        task_summary["orig_avg_attempts"] = (sum(orig_attempts) / len(orig_attempts)) if orig_attempts else 0.0
         for key in METRIC_KEYS + ["UNIFIED", "noMJE", "OVERALL"]:
             vals = [r[key] for r in human_rows if not np.isnan(r[key])]
             task_summary[f"mean_{key}"] = np.mean(vals) if vals else np.nan
@@ -424,10 +483,16 @@ def step_aggregate(args, hdf5_list):
             vals = [r.get(key, np.nan) for r in demo_rows]
             vals = [v for v in vals if not np.isnan(v)]
             task_summary[f"demo_mean_{key}"] = np.mean(vals) if vals else np.nan
+        # Sim means
+        for key in METRIC_KEYS + ["UNIFIED", "noMJE", "OVERALL"]:
+            vals = [r.get(key, np.nan) for r in sim_rows]
+            vals = [v for v in vals if not np.isnan(v)]
+            task_summary[f"sim_mean_{key}"] = np.mean(vals) if vals else np.nan
 
         task_summaries.append(task_summary)
         all_human_rows.extend(human_rows)
         all_demo_rows.extend(demo_rows)
+        all_sim_rows.extend(sim_rows)
         print(f"[OK] {task_name}: {n_h} demos, {n_success}/{n_h} success ({n_success/n_h*100:.1f}%)")
 
     N_tasks = len(task_summaries)
@@ -446,6 +511,8 @@ def step_aggregate(args, hdf5_list):
     print(f"  Humanized success: {N_success}/{N_total} ({success_rate:.1f}%)")
     if all_demo_rows:
         print(f"  Demo replay success: {N_demo_success}/{N_demo_total} ({demo_sr:.1f}%)")
+    if all_sim_rows:
+        print(f"  Sim rows: {len(all_sim_rows)}")
 
     # ═══════════════════════════════════════════════════════════
     #  1. all_scores.csv (every demo across all tasks)
@@ -496,6 +563,65 @@ def step_aggregate(args, hdf5_list):
     print(f"[OK] {sr_path}")
 
     # ═══════════════════════════════════════════════════════════
+    #  2b. success_rate_with_attempts.txt
+    # ═══════════════════════════════════════════════════════════
+    att_path = os.path.join(agg_dir, "success_rate_with_attempts.txt")
+    with open(att_path, "w") as f:
+        f.write(f"# Suite Success Rate with Attempt Details: {args.suite}\n")
+        f.write(f"# Tasks: {N_tasks}, Total Demos: {N_total}\n")
+        f.write(f"# Humanized final success: {N_success}/{N_total} ({success_rate:.1f}%)\n")
+        # First-try success across the suite
+        all_hum_1st = sum(ts.get("hum_first_try_success", 0) for ts in task_summaries)
+        all_hum_att = sum(ts.get("hum_total_attempts", 0) for ts in task_summaries)
+        all_orig_1st = sum(ts.get("orig_first_try_success", 0) for ts in task_summaries)
+        all_orig_att = sum(ts.get("orig_total_attempts", 0) for ts in task_summaries)
+        f.write(f"# Humanized 1st-try success: {all_hum_1st}/{N_total} "
+                f"({all_hum_1st/N_total*100:.1f}%)\n")
+        f.write(f"# Humanized total replay attempts: {all_hum_att} "
+                f"(avg {all_hum_att/max(N_total,1):.1f}/demo)\n")
+        if all_demo_rows:
+            f.write(f"# Demo replay final success: {N_demo_success}/{N_demo_total} ({demo_sr:.1f}%)\n")
+            f.write(f"# Demo replay 1st-try success: {all_orig_1st}/{N_demo_total} "
+                    f"({all_orig_1st/max(N_demo_total,1)*100:.1f}%)\n")
+            f.write(f"# Demo replay total attempts: {all_orig_att} "
+                    f"(avg {all_orig_att/max(N_demo_total,1):.1f}/demo)\n")
+        f.write(f"\n")
+
+        hdr = (f"{'Task':<45} "
+               f"{'H_Final':>8} {'H_1stTry':>9} {'H_Rate':>7} {'H_AvgAtt':>9} "
+               f"{'D_Final':>8} {'D_1stTry':>9} {'D_AvgAtt':>9}\n")
+        f.write(hdr)
+        f.write("-" * len(hdr.rstrip()) + "\n")
+        for ts in task_summaries:
+            tn = short_task_name(ts["task"], 43)
+            h_final = f"{ts['n_success']}/{ts['n_demos']}"
+            h_1st = f"{ts.get('hum_first_try_success', 0)}/{ts['n_demos']}"
+            h_rate = f"{ts['success_rate']:.1f}%"
+            h_avg = f"{ts.get('hum_avg_attempts', 0):.1f}"
+            if ts["n_demo_total"]:
+                d_final = f"{ts['n_demo_success']}/{ts['n_demo_total']}"
+                d_1st = f"{ts.get('orig_first_try_success', 0)}/{ts['n_demo_total']}"
+                d_avg = f"{ts.get('orig_avg_attempts', 0):.1f}"
+            else:
+                d_final = d_1st = d_avg = "-"
+            f.write(f"{tn:<45} {h_final:>8} {h_1st:>9} {h_rate:>7} {h_avg:>9} "
+                    f"{d_final:>8} {d_1st:>9} {d_avg:>9}\n")
+        f.write("-" * len(hdr.rstrip()) + "\n")
+        tot_h_final = f"{N_success}/{N_total}"
+        tot_h_1st = f"{all_hum_1st}/{N_total}"
+        tot_h_rate = f"{success_rate:.1f}%"
+        tot_h_avg = f"{all_hum_att/max(N_total,1):.1f}"
+        if all_demo_rows:
+            tot_d_final = f"{N_demo_success}/{N_demo_total}"
+            tot_d_1st = f"{all_orig_1st}/{N_demo_total}"
+            tot_d_avg = f"{all_orig_att/max(N_demo_total,1):.1f}"
+        else:
+            tot_d_final = tot_d_1st = tot_d_avg = "-"
+        f.write(f"{'TOTAL':<45} {tot_h_final:>8} {tot_h_1st:>9} {tot_h_rate:>7} {tot_h_avg:>9} "
+                f"{tot_d_final:>8} {tot_d_1st:>9} {tot_d_avg:>9}\n")
+    print(f"[OK] {att_path}")
+
+    # ═══════════════════════════════════════════════════════════
     #  3. summary.txt
     # ═══════════════════════════════════════════════════════════
     summary_path = os.path.join(agg_dir, "summary.txt")
@@ -523,6 +649,18 @@ def step_aggregate(args, hdf5_list):
             f.write("-" * 52 + "\n")
             for key in METRIC_KEYS + ["UNIFIED", "noMJE", "OVERALL"]:
                 vals = np.array([r.get(key, np.nan) for r in all_demo_rows])
+                vals = vals[~np.isnan(vals)]
+                if len(vals):
+                    f.write(f"{key:<10} {np.mean(vals):>10.4f} {np.std(vals):>10.4f} "
+                            f"{np.min(vals):>10.4f} {np.max(vals):>10.4f}\n")
+            f.write("-" * 52 + "\n")
+
+        if all_sim_rows:
+            f.write("\n=== HUMANIZED SIM (after replay, all demos) ===\n")
+            f.write(f"{'Metric':<10} {'Mean':>10} {'Std':>10} {'Min':>10} {'Max':>10}\n")
+            f.write("-" * 52 + "\n")
+            for key in METRIC_KEYS + ["UNIFIED", "noMJE", "OVERALL"]:
+                vals = np.array([r.get(key, np.nan) for r in all_sim_rows])
                 vals = vals[~np.isnan(vals)]
                 if len(vals):
                     f.write(f"{key:<10} {np.mean(vals):>10.4f} {np.std(vals):>10.4f} "
@@ -571,33 +709,78 @@ def step_aggregate(args, hdf5_list):
     print("[OK] avg_score_bar.png")
 
     # ═══════════════════════════════════════════════════════════
-    #  5. avg_score_bar_compare.png (humanized vs demo)
+    #  4b. avg_score_bar_sim.png (sim replay only)
+    # ═══════════════════════════════════════════════════════════
+    if all_sim_rows:
+        means_s = [np.mean([r.get(k, np.nan) for r in all_sim_rows]) for k in bar_labels]
+        stds_s = [np.std([r.get(k, np.nan) for r in all_sim_rows]) for k in bar_labels]
+
+        fig, ax = plt.subplots(figsize=(10, 5))
+        sim_colors = [COLORS.get(k, "#999999") for k in bar_labels]
+        sim_colors[-1] = "#b07aa1"
+        bars = ax.bar(bar_labels, means_s, yerr=stds_s, capsize=4,
+                      color=sim_colors, edgecolor="black", linewidth=0.5, alpha=0.85)
+        for bar, m, s in zip(bars, means_s, stds_s):
+            y_top = bar.get_height() + s + 0.03
+            ax.text(bar.get_x() + bar.get_width() / 2, y_top,
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        ax.set_ylabel("Score", fontsize=12)
+        ax.set_title(f"Suite Average Scores — Sim Replay ({len(all_sim_rows)} demos)", fontsize=13)
+        ax.set_ylim(0, 1.15)
+        ax.grid(axis="y", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(agg_dir, "avg_score_bar_sim.png"), dpi=150)
+        plt.close(fig)
+        print("[OK] avg_score_bar_sim.png")
+
+    # ═══════════════════════════════════════════════════════════
+    #  5. avg_score_bar_compare.png (demo vs humanized vs sim)
     # ═══════════════════════════════════════════════════════════
     if all_demo_rows:
         means_d = [np.mean([r.get(k, np.nan) for r in all_demo_rows]) for k in bar_labels]
         stds_d = [np.std([r.get(k, np.nan) for r in all_demo_rows]) for k in bar_labels]
+        has_sim = bool(all_sim_rows)
+        if has_sim:
+            means_s = [np.mean([r.get(k, np.nan) for r in all_sim_rows]) for k in bar_labels]
+            stds_s = [np.std([r.get(k, np.nan) for r in all_sim_rows]) for k in bar_labels]
 
-        fig, ax = plt.subplots(figsize=(12, 6))
+        fig, ax = plt.subplots(figsize=(14, 6))
         x = np.arange(len(bar_labels))
-        width = 0.35
-        bars_d = ax.bar(x - width / 2, means_d, width, yerr=stds_d, capsize=3,
+        n_bars = 3 if has_sim else 2
+        width = 0.8 / n_bars
+
+        bars_d = ax.bar(x - width * (n_bars - 1) / 2, means_d, width, yerr=stds_d, capsize=3,
                         label="Original Demo", color="#aec7e8", edgecolor="black",
                         linewidth=0.5, alpha=0.8)
-        bars_h = ax.bar(x + width / 2, means_h, width, yerr=stds_h, capsize=3,
+        bars_h = ax.bar(x - width * (n_bars - 1) / 2 + width, means_h, width, yerr=stds_h, capsize=3,
                         label="Humanized", color="#4e79a7", edgecolor="black",
                         linewidth=0.5)
+        if has_sim:
+            bars_s = ax.bar(x - width * (n_bars - 1) / 2 + 2 * width, means_s, width, yerr=stds_s, capsize=3,
+                            label="Humanized Sim", color="#1b4f72", edgecolor="black",
+                            linewidth=0.5)
+
         for bar, m, s in zip(bars_d, means_d, stds_d):
             y_top = bar.get_height() + s + 0.03
             ax.text(bar.get_x() + bar.get_width() / 2, y_top,
-                    f"{m:.4f}", ha="center", va="bottom", fontsize=7, color="grey")
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=6, color="grey")
         for bar, m, s in zip(bars_h, means_h, stds_h):
             y_top = bar.get_height() + s + 0.03
             ax.text(bar.get_x() + bar.get_width() / 2, y_top,
-                    f"{m:.4f}", ha="center", va="bottom", fontsize=8, fontweight="bold")
+                    f"{m:.4f}", ha="center", va="bottom", fontsize=7, fontweight="bold")
+        if has_sim:
+            for bar, m, s in zip(bars_s, means_s, stds_s):
+                y_top = bar.get_height() + s + 0.03
+                ax.text(bar.get_x() + bar.get_width() / 2, y_top,
+                        f"{m:.4f}", ha="center", va="bottom", fontsize=6, color="#1b4f72")
+
         ax.set_xticks(x)
         ax.set_xticklabels(bar_labels, fontsize=10)
         ax.set_ylabel("Score", fontsize=12)
-        ax.set_title(f"Original vs Humanized Demo — {args.suite} ({N_total} demos)", fontsize=13)
+        title = f"Original vs Humanized"
+        if has_sim:
+            title += " vs Sim"
+        ax.set_title(f"{title} — {args.suite} ({N_total} demos)", fontsize=13)
         ax.set_ylim(0, 1.15)
         ax.legend(fontsize=10)
         ax.grid(axis="y", alpha=0.3)
@@ -642,25 +825,43 @@ def step_aggregate(args, hdf5_list):
 
     # ═══════════════════════════════════════════════════════════
     #  7. overall_compare_bar.png
+    #     Overall = Success × UNIFIED  vs  Demo Overall
+    #     + Sim replay bars when available
     # ═══════════════════════════════════════════════════════════
     if all_demo_rows:
         mean_overall_h = np.nanmean([r["OVERALL"] for r in all_human_rows])
         mean_overall_d = np.nanmean([r["OVERALL"] for r in all_demo_rows])
+        # Average UNIFIED of success-only humanized demos
         success_unified_vals = [r["UNIFIED"] for r in all_human_rows if r["success"] == 1]
         mean_su = np.mean(success_unified_vals) if success_unified_vals else 0.0
 
-        fig, ax = plt.subplots(figsize=(8, 5))
-        x = np.arange(3)
+        # Sim replay scores
+        has_sim = bool(all_sim_rows)
+        if has_sim:
+            mean_overall_s = np.nanmean([r["OVERALL"] for r in all_sim_rows if not np.isnan(r["OVERALL"])])
+            sim_success_unified_vals = [r["UNIFIED"] for r in all_sim_rows if r["success"] == 1]
+            mean_sim_su = np.mean(sim_success_unified_vals) if sim_success_unified_vals else 0.0
+
+        n_bars = 5 if has_sim else 3
+        fig, ax = plt.subplots(figsize=(12 if has_sim else 8, 5))
+        x = np.arange(n_bars)
         vals = [mean_overall_d, mean_overall_h, mean_su]
         colors_b = ["#aec7e8", "#4e79a7", "#59a14f"]
+        labels_b = ["Original Demo\n(Success×UNIFIED)",
+                    "Humanized\n(Success×UNIFIED)",
+                    "Humanized Success\n(avg UNIFIED)"]
+        if has_sim:
+            vals += [mean_overall_s, mean_sim_su]
+            colors_b += ["#1b4f72", "#2d7d2d"]
+            labels_b += ["Humanized Sim\n(Success×UNIFIED)",
+                         "Humanized Sim Success\n(avg UNIFIED)"]
+
         bars = ax.bar(x, vals, color=colors_b, edgecolor="black", linewidth=0.8, width=0.5)
         for bar, v in zip(bars, vals):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.02,
                     f"{v:.4f}", ha="center", va="bottom", fontsize=11, fontweight="bold")
         ax.set_xticks(x)
-        ax.set_xticklabels(["Original Demo\n(Success×UNIFIED)",
-                            "Humanized\n(Success×UNIFIED)",
-                            "Humanized Success\n(avg UNIFIED)"], fontsize=10)
+        ax.set_xticklabels(labels_b, fontsize=9)
         ax.set_ylabel("Overall Score", fontsize=12)
         ax.set_title(f"Overall — {args.suite} (D_SR={demo_sr:.1f}%, H_SR={success_rate:.1f}%)", fontsize=12)
         ax.set_ylim(0, 1.15)
@@ -671,7 +872,7 @@ def step_aggregate(args, hdf5_list):
         print("[OK] overall_compare_bar.png")
 
     # ═══════════════════════════════════════════════════════════
-    #  8. per_task_unified.png (UNIFIED per task, original + humanized)
+    #  8. per_task_unified.png (UNIFIED per task, original + humanized + sim)
     # ═══════════════════════════════════════════════════════════
     task_names = [ts["task"] for ts in task_summaries]
     task_labels = [short_task_name(tn, 30) for tn in task_names]
@@ -680,27 +881,40 @@ def step_aggregate(args, hdf5_list):
     overall_means = [ts["mean_OVERALL"] for ts in task_summaries]
     sr_vals = [ts["success_rate"] for ts in task_summaries]
     bar_c = ["#59a14f" if sr >= 50 else "#edc948" if sr >= 20 else "#e15759" for sr in sr_vals]
+    has_sim_tasks = any(ts.get("n_sim", 0) > 0 for ts in task_summaries)
 
     fig, ax = plt.subplots(figsize=(max(14, N_tasks * 1.4), 5))
     x = np.arange(N_tasks)
-    width = 0.35
+    n_bars = 3 if (all_demo_rows and has_sim_tasks) else (2 if all_demo_rows else 1)
+    width = 0.8 / n_bars
     # Left: Original demo UNIFIED
     if all_demo_rows:
         demo_unified_means = [ts["demo_mean_UNIFIED"] for ts in task_summaries]
-        bars_d = ax.bar(x - width / 2, demo_unified_means, width, color="#aec7e8",
+        bars_d = ax.bar(x - width * (n_bars - 1) / 2, demo_unified_means, width, color="#aec7e8",
                         edgecolor="black", linewidth=0.3, alpha=0.85, label="Original Demo")
         for bar, v in zip(bars_d, demo_unified_means):
             if not np.isnan(v):
                 ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                        f"{v:.3f}", ha="center", va="bottom", fontsize=6, color="grey")
-    # Right: Humanized UNIFIED
-    bars_h = ax.bar(x + width / 2 if all_demo_rows else x, unified_means, width,
+                        f"{v:.3f}", ha="center", va="bottom", fontsize=5, color="grey")
+    # Middle (or right if no sim): Humanized UNIFIED
+    bar_offset_h = -width * (n_bars - 1) / 2 + width if all_demo_rows else 0
+    bars_h = ax.bar(x + bar_offset_h, unified_means, width,
                     color="#4e79a7", edgecolor="black", linewidth=0.3, alpha=0.85,
                     label="Humanized")
     for bar, v in zip(bars_h, unified_means):
         if not np.isnan(v):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                    f"{v:.3f}", ha="center", va="bottom", fontsize=6, fontweight="bold")
+                    f"{v:.3f}", ha="center", va="bottom", fontsize=5, fontweight="bold")
+    # Right: Sim UNIFIED
+    if has_sim_tasks:
+        sim_unified_means = [ts.get("sim_mean_UNIFIED", np.nan) for ts in task_summaries]
+        bars_s = ax.bar(x - width * (n_bars - 1) / 2 + 2 * width, sim_unified_means, width,
+                        color="#1b4f72", edgecolor="black", linewidth=0.3, alpha=0.85,
+                        label="Humanized Sim")
+        for bar, v in zip(bars_s, sim_unified_means):
+            if not np.isnan(v):
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
+                        f"{v:.3f}", ha="center", va="bottom", fontsize=5, color="#1b4f72")
     mean_u_all = np.nanmean(unified_means)
     ax.axhline(mean_u_all, color="blue", linestyle="--", linewidth=1.2,
                label=f"humanized unified mean={mean_u_all:.4f}")
@@ -708,6 +922,10 @@ def step_aggregate(args, hdf5_list):
         demo_u = np.nanmean(demo_unified_means)
         ax.axhline(demo_u, color="grey", linestyle="--", linewidth=1,
                    label=f"demo unified mean={demo_u:.4f}")
+    if has_sim_tasks:
+        sim_u = np.nanmean(sim_unified_means)
+        ax.axhline(sim_u, color="#1b4f72", linestyle="--", linewidth=1, alpha=0.7,
+                   label=f"sim unified mean={sim_u:.4f}")
     ax.set_xticks(x)
     ax.set_xticklabels(task_labels, rotation=45, fontsize=7, ha="right")
     ax.set_ylabel("UNIFIED Score", fontsize=11)
@@ -764,29 +982,42 @@ def step_aggregate(args, hdf5_list):
     print("[OK] per_task_success.png")
 
     # ═══════════════════════════════════════════════════════════
-    #  10. per_task_overall.png (OVERALL = Success×UNIFIED, original + humanized)
+    #  10. per_task_overall.png (OVERALL = Success×UNIFIED, original + humanized + sim)
     # ═══════════════════════════════════════════════════════════
     fig, ax = plt.subplots(figsize=(max(14, N_tasks * 1.4), 5))
     x = np.arange(N_tasks)
-    width = 0.35
+    n_bars_ov = 3 if (all_demo_rows and has_sim_tasks) else (2 if all_demo_rows else 1)
+    width_ov = 0.8 / n_bars_ov
     # Left: Original demo OVERALL
     if all_demo_rows:
         demo_overall_means = [ts["demo_mean_OVERALL"] for ts in task_summaries]
-        bars_d = ax.bar(x - width / 2, demo_overall_means, width, color="#aec7e8",
+        bars_d = ax.bar(x - width_ov * (n_bars_ov - 1) / 2, demo_overall_means, width_ov, color="#aec7e8",
                         edgecolor="black", linewidth=0.3, alpha=0.85, label="Original Demo")
         for bar, v in zip(bars_d, demo_overall_means):
             if not np.isnan(v):
                 ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                        f"{v:.3f}", ha="center", va="bottom", fontsize=6, color="grey")
-    # Right: Humanized OVERALL
-    bars_h = ax.bar(x + width / 2 if all_demo_rows else x, overall_means, width,
+                        f"{v:.3f}", ha="center", va="bottom", fontsize=5, color="grey")
+    # Middle: Humanized OVERALL
+    bar_offset_ov_h = -width_ov * (n_bars_ov - 1) / 2 + width_ov if all_demo_rows else 0
+    bars_h = ax.bar(x + bar_offset_ov_h, overall_means, width_ov,
                     color="#4e79a7", edgecolor="black", linewidth=0.3, alpha=0.85,
                     label="Humanized")
     for bar, v in zip(bars_h, overall_means):
         if not np.isnan(v):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                    f"{v:.3f}", ha="center", va="bottom", fontsize=6, fontweight="bold")
+                    f"{v:.3f}", ha="center", va="bottom", fontsize=5, fontweight="bold")
+    # Right: Sim OVERALL
+    if has_sim_tasks:
+        sim_overall_means = [ts.get("sim_mean_OVERALL", np.nan) for ts in task_summaries]
+        bars_s = ax.bar(x - width_ov * (n_bars_ov - 1) / 2 + 2 * width_ov, sim_overall_means, width_ov,
+                        color="#1b4f72", edgecolor="black", linewidth=0.3, alpha=0.85,
+                        label="Humanized Sim")
+        for bar, v in zip(bars_s, sim_overall_means):
+            if not np.isnan(v):
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
+                        f"{v:.3f}", ha="center", va="bottom", fontsize=5, color="#1b4f72")
     # Yellow dashed: avg UNIFIED of success-only humanized demos (across suite)
+    success_unified_vals = [r["UNIFIED"] for r in all_human_rows if r["success"] == 1]
     if success_unified_vals:
         mean_su_all = np.mean(success_unified_vals) if success_unified_vals else 0.0
         ax.axhline(mean_su_all, color="#edc948", linestyle="--", linewidth=1.2,
@@ -806,6 +1037,10 @@ def step_aggregate(args, hdf5_list):
         demo_ov = np.nanmean(demo_overall_means)
         ax.axhline(demo_ov, color="grey", linestyle="--", linewidth=1,
                    label=f"demo overall mean={demo_ov:.4f}")
+    if has_sim_tasks:
+        sim_ov = np.nanmean(sim_overall_means)
+        ax.axhline(sim_ov, color="#1b4f72", linestyle="--", linewidth=1, alpha=0.7,
+                   label=f"sim overall mean={sim_ov:.4f}")
     ax.set_xticks(x)
     ax.set_xticklabels(task_labels, rotation=45, fontsize=7, ha="right")
     ax.set_ylabel("Overall (Success × UNIFIED)", fontsize=11)
@@ -839,6 +1074,12 @@ def step_aggregate(args, hdf5_list):
                        marker="x", label="demo", zorder=2)
             ax.axhline(np.nanmean(vals_d), color="grey", linestyle="--", linewidth=1, alpha=0.5,
                        label=f"demo mean={np.nanmean(vals_d):.4f}")
+        if has_sim_tasks:
+            vals_s = [ts.get(f"sim_mean_{key}", np.nan) for ts in task_summaries]
+            ax.scatter(task_x, vals_s, s=18, alpha=0.5, color="#1b4f72",
+                       marker="D", label="sim", zorder=2)
+            ax.axhline(np.nanmean(vals_s), color="#1b4f72", linestyle="--", linewidth=1, alpha=0.5,
+                       label=f"sim mean={np.nanmean(vals_s):.4f}")
         ax.set_xticks(task_x)
         ax.set_xticklabels(task_labels, rotation=45, fontsize=6, ha="right")
         ax.set_ylabel(key, fontsize=11)
@@ -865,6 +1106,11 @@ def step_aggregate(args, hdf5_list):
             ax.scatter(task_x, vals_d, s=12, alpha=0.3, color="grey",
                        marker="x", label="demo", zorder=2)
             ax.axhline(np.nanmean(vals_d), color="grey", linestyle="--", linewidth=1, alpha=0.5)
+        if has_sim_tasks:
+            vals_s = [ts.get(f"sim_mean_{key}", np.nan) for ts in task_summaries]
+            ax.scatter(task_x, vals_s, s=12, alpha=0.5, color="#1b4f72",
+                       marker="D", label="sim", zorder=2)
+            ax.axhline(np.nanmean(vals_s), color="#1b4f72", linestyle="--", linewidth=1, alpha=0.5)
         ax.set_xticks(task_x)
         ax.set_xticklabels(task_labels, rotation=45, fontsize=5, ha="right")
         ax.set_ylabel(key, fontsize=9)
@@ -890,7 +1136,41 @@ def step_aggregate(args, hdf5_list):
     overall_all = [r["OVERALL"] for r in all_human_rows]
     print(f"  Mean UNIFIED: {np.nanmean(unified_all):.4f}")
     print(f"  Mean OVERALL: {np.nanmean(overall_all):.4f}")
+    if all_sim_rows:
+        sim_unified_all = [r["UNIFIED"] for r in all_sim_rows]
+        sim_overall_all = [r["OVERALL"] for r in all_sim_rows]
+        print(f"  Sim Mean UNIFIED: {np.nanmean(sim_unified_all):.4f}")
+        print(f"  Sim Mean OVERALL: {np.nanmean(sim_overall_all):.4f}")
     print(f"{'='*60}\n")
+
+    # ═══════════════════════════════════════════════════════════
+    #  NPZ collection — copy humanized .npz files to output dir
+    # ═══════════════════════════════════════════════════════════
+    import shutil
+    npz_dir = getattr(args, "npz_output_dir", None)
+    if npz_dir:
+        npz_dir = os.path.abspath(npz_dir)
+        os.makedirs(npz_dir, exist_ok=True)
+        n_copied = 0
+        n_missing = 0
+        for hdf5 in hdf5_list:
+            task_name = infer_task_name(hdf5)
+            task_root = get_task_root(suite_root, task_name,
+                                      args.projector is not None, args.projector or 18)
+            task_out = os.path.join(npz_dir, task_name)
+            os.makedirs(task_out, exist_ok=True)
+            for demo_idx in range(args.num_demos):
+                tag = f"demo_{demo_idx:02d}"
+                src = os.path.join(task_root, "humanized_demo", tag, "humanized.npz")
+                dst = os.path.join(task_out, f"{tag}.npz")
+                if os.path.isfile(src):
+                    shutil.copy2(src, dst)
+                    n_copied += 1
+                else:
+                    n_missing += 1
+        print(f"[NPZ] Copied {n_copied} files to {npz_dir}")
+        if n_missing:
+            print(f"[NPZ] {n_missing} humanized.npz files not found (skipped)")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -966,6 +1246,20 @@ def main():
                     help=f"Path to LIBERO datasets directory. Default: {DATASETS_DIR_DEFAULT}")
     ap.add_argument("--suite_root", type=str, default=None,
                     help="Override suite root directory. Default: {suite}_humanized/")
+    ap.add_argument("--max_replay_retries", type=int, default=3,
+                    help="Max replay retries per cycle (default: 3). Passed to A_run_batch_demo.py.")
+    ap.add_argument("--max_reprocess_cycles", type=int, default=3,
+                    help="Max reprocess cycles for humanized replay (default: 3). Passed to A_run_batch_demo.py.")
+    ap.add_argument("--preprocess_args", type=str, default="",
+                    help="Extra CLI args forwarded all the way to the preprocessor, "
+                         "e.g. '--no_skip_ema --no_smooth_jerk'.")
+    ap.add_argument("--preprocessor_version", type=int, default=6,
+                    help="Preprocessor version (5 or 6). Default: 6 (tiered approach).")
+    ap.add_argument("--npz_output_dir", type=str, default=None,
+                    help="If set, copy all humanized .npz files into this directory "
+                         "during the aggregate step, organised as "
+                         "{npz_output_dir}/{task_name}/demo_{idx}.npz. "
+                         "E.g. --npz_output_dir /path/to/humanized_npz/libero_10_humanized")
     args = ap.parse_args()
 
     # Discover tasks
@@ -1011,7 +1305,7 @@ def main():
         for hdf5 in hdf5_list:
             task_name = infer_task_name(hdf5)
             task_root = get_task_root(args.suite_root, task_name,
-                                      args.projector is not None, args.projector or 16)
+                                      args.projector is not None, args.projector or 18)
             if os.path.isdir(task_root):
                 skipped.append(task_name)
             else:

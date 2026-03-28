@@ -1,0 +1,2236 @@
+# Approach Detection Summary
+speed_thresh = 0.003297 m/frame
+gripper_transitions = [(59, 'close')]
+approach frames (blend>0.5): 13/223 (5.8%)
+high approach frames (blend>0.8): 0/223 (0.0%)
+
+
+[t=0000] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68017 +0.00138 +1.56404]
+human_wrist  : [-0.33131 +0.00059 +1.38360]
+human_tcp    : [-0.30031 +0.01230 +1.16437]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.139
+
+[t=0001] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67846 +0.00110 +1.56366]
+human_wrist  : [-0.32960 -0.00009 +1.38322]
+human_tcp    : [-0.29945 +0.01218 +1.16391]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.153
+
+[t=0002] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67675 +0.00082 +1.56327]
+human_wrist  : [-0.32780 -0.00070 +1.38301]
+human_tcp    : [-0.29857 +0.01209 +1.16360]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.170
+
+[t=0003] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67507 +0.00056 +1.56288]
+human_wrist  : [-0.32597 -0.00122 +1.38292]
+human_tcp    : [-0.29767 +0.01200 +1.16342]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.187
+
+[t=0004] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67333 +0.00030 +1.56246]
+human_wrist  : [-0.32405 -0.00166 +1.38284]
+human_tcp    : [-0.29666 +0.01193 +1.16324]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.205
+
+[t=0005] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67149 +0.00003 +1.56202]
+human_wrist  : [-0.32203 -0.00207 +1.38276]
+human_tcp    : [-0.29554 +0.01189 +1.16308]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.224
+
+[t=0006] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66960 -0.00024 +1.56154]
+human_wrist  : [-0.31990 -0.00246 +1.38274]
+human_tcp    : [-0.29429 +0.01188 +1.16298]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.242
+
+[t=0007] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66773 -0.00052 +1.56106]
+human_wrist  : [-0.31773 -0.00286 +1.38286]
+human_tcp    : [-0.29291 +0.01191 +1.16303]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.260
+
+[t=0008] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66599 -0.00078 +1.56060]
+human_wrist  : [-0.31560 -0.00321 +1.38317]
+human_tcp    : [-0.29151 +0.01202 +1.16330]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.278
+
+[t=0009] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66427 -0.00096 +1.56014]
+human_wrist  : [-0.31342 -0.00317 +1.38361]
+human_tcp    : [-0.28986 +0.01264 +1.16372]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.295
+
+[t=0010] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66239 -0.00102 +1.55962]
+human_wrist  : [-0.31107 -0.00239 +1.38401]
+human_tcp    : [-0.28778 +0.01414 +1.16415]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.310
+
+[t=0011] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66024 -0.00096 +1.55901]
+human_wrist  : [-0.30848 -0.00081 +1.38428]
+human_tcp    : [-0.28533 +0.01659 +1.16447]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.327
+
+[t=0012] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65768 -0.00076 +1.55827]
+human_wrist  : [-0.30554 +0.00173 +1.38433]
+human_tcp    : [-0.28242 +0.02014 +1.16460]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.347
+
+[t=0013] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65466 -0.00044 +1.55736]
+human_wrist  : [-0.30221 +0.00518 +1.38413]
+human_tcp    : [-0.27911 +0.02466 +1.16449]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.370
+
+[t=0014] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65126 +0.00004 +1.55631]
+human_wrist  : [-0.29856 +0.00964 +1.38377]
+human_tcp    : [-0.27544 +0.03033 +1.16424]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.397
+
+[t=0015] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64763 +0.00064 +1.55513]
+human_wrist  : [-0.29474 +0.01488 +1.38330]
+human_tcp    : [-0.27167 +0.03689 +1.16389]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.429
+
+[t=0016] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64387 +0.00134 +1.55386]
+human_wrist  : [-0.29085 +0.02067 +1.38279]
+human_tcp    : [-0.26797 +0.04405 +1.16350]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.465
+
+[t=0017] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64002 +0.00213 +1.55251]
+human_wrist  : [-0.28692 +0.02690 +1.38231]
+human_tcp    : [-0.26432 +0.05170 +1.16315]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.506
+
+[t=0018] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63619 +0.00299 +1.55110]
+human_wrist  : [-0.28304 +0.03346 +1.38193]
+human_tcp    : [-0.26073 +0.05969 +1.16291]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.548
+
+[t=0019] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63241 +0.00392 +1.54966]
+human_wrist  : [-0.27926 +0.04026 +1.38165]
+human_tcp    : [-0.25719 +0.06794 +1.16278]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.590
+
+[t=0020] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62869 +0.00504 +1.54818]
+human_wrist  : [-0.27564 +0.04743 +1.38140]
+human_tcp    : [-0.25371 +0.07636 +1.16268]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.613
+
+[t=0021] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62496 +0.00620 +1.54665]
+human_wrist  : [-0.27210 +0.05466 +1.38111]
+human_tcp    : [-0.25027 +0.08484 +1.16255]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.635
+
+[t=0022] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62119 +0.00735 +1.54503]
+human_wrist  : [-0.26861 +0.06184 +1.38077]
+human_tcp    : [-0.24687 +0.09333 +1.16238]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.659
+
+[t=0023] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61730 +0.00841 +1.54330]
+human_wrist  : [-0.26508 +0.06882 +1.38034]
+human_tcp    : [-0.24333 +0.10171 +1.16217]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.687
+
+[t=0024] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61309 +0.00940 +1.54136]
+human_wrist  : [-0.26133 +0.07548 +1.37963]
+human_tcp    : [-0.23944 +0.10980 +1.16168]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.714
+
+[t=0025] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.60834 +0.01031 +1.53909]
+human_wrist  : [-0.25726 +0.08188 +1.37821]
+human_tcp    : [-0.23512 +0.11763 +1.16052]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.735
+
+[t=0026] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.60315 +0.01118 +1.53650]
+human_wrist  : [-0.25301 +0.08802 +1.37601]
+human_tcp    : [-0.23075 +0.12517 +1.15856]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.756
+
+[t=0027] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.59777 +0.01199 +1.53370]
+human_wrist  : [-0.24873 +0.09373 +1.37323]
+human_tcp    : [-0.22656 +0.13215 +1.15600]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.776
+
+[t=0028] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.59233 +0.01270 +1.53073]
+human_wrist  : [-0.24447 +0.09881 +1.36997]
+human_tcp    : [-0.22253 +0.13833 +1.15292]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.794
+
+[t=0029] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.58695 +0.01326 +1.52767]
+human_wrist  : [-0.24032 +0.10289 +1.36618]
+human_tcp    : [-0.21880 +0.14325 +1.14924]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.811
+
+[t=0030] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.58179 +0.01355 +1.52461]
+human_wrist  : [-0.23639 +0.10551 +1.36180]
+human_tcp    : [-0.21556 +0.14644 +1.14490]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.826
+
+[t=0031] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.57693 +0.01359 +1.52163]
+human_wrist  : [-0.23276 +0.10676 +1.35692]
+human_tcp    : [-0.21271 +0.14818 +1.14003]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.840
+
+[t=0032] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.57236 +0.01347 +1.51872]
+human_wrist  : [-0.22947 +0.10716 +1.35166]
+human_tcp    : [-0.21013 +0.14908 +1.13481]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.851
+
+[t=0033] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.56808 +0.01329 +1.51591]
+human_wrist  : [-0.22660 +0.10717 +1.34607]
+human_tcp    : [-0.20795 +0.14965 +1.12926]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.860
+
+[t=0034] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.56407 +0.01308 +1.51318]
+human_wrist  : [-0.22426 +0.10701 +1.34008]
+human_tcp    : [-0.20634 +0.15017 +1.12335]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.870
+
+[t=0035] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.56035 +0.01279 +1.51058]
+human_wrist  : [-0.22239 +0.10640 +1.33372]
+human_tcp    : [-0.20519 +0.15033 +1.11709]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.880
+
+[t=0036] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55693 +0.01236 +1.50812]
+human_wrist  : [-0.22095 +0.10520 +1.32712]
+human_tcp    : [-0.20439 +0.14992 +1.11060]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.888
+
+[t=0037] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55402 +0.01229 +1.50597]
+human_wrist  : [-0.22016 +0.10408 +1.32056]
+human_tcp    : [-0.20427 +0.14915 +1.10406]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.849
+
+[t=0038] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55188 +0.01302 +1.50431]
+human_wrist  : [-0.22026 +0.10379 +1.31442]
+human_tcp    : [-0.20508 +0.14831 +1.09776]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.724
+
+[t=0039] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55016 +0.01333 +1.50297]
+human_wrist  : [-0.22101 +0.10310 +1.30838]
+human_tcp    : [-0.20670 +0.14742 +1.09162]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.661
+
+[t=0040] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54885 +0.01405 +1.50191]
+human_wrist  : [-0.22243 +0.10281 +1.30233]
+human_tcp    : [-0.20883 +0.14647 +1.08538]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.553
+
+[t=0041] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54764 +0.01461 +1.50093]
+human_wrist  : [-0.22429 +0.10239 +1.29599]
+human_tcp    : [-0.21127 +0.14557 +1.07891]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.469
+
+[t=0042] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54653 +0.01523 +1.50001]
+human_wrist  : [-0.22655 +0.10231 +1.28956]
+human_tcp    : [-0.21392 +0.14505 +1.07237]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.388
+
+[t=0043] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54546 +0.01547 +1.49914]
+human_wrist  : [-0.22894 +0.10216 +1.28336]
+human_tcp    : [-0.21645 +0.14478 +1.06614]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.347
+
+[t=0044] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54441 +0.01596 +1.49826]
+human_wrist  : [-0.23129 +0.10267 +1.27757]
+human_tcp    : [-0.21847 +0.14515 +1.06034]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.290
+
+[t=0045] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54307 +0.01655 +1.49713]
+human_wrist  : [-0.23330 +0.10387 +1.27201]
+human_tcp    : [-0.21974 +0.14641 +1.05484]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.235
+
+[t=0046] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54137 +0.01696 +1.49569]
+human_wrist  : [-0.23492 +0.10527 +1.26645]
+human_tcp    : [-0.22073 +0.14812 +1.04938]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.205
+
+[t=0047] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53948 +0.01742 +1.49408]
+human_wrist  : [-0.23625 +0.10684 +1.26102]
+human_tcp    : [-0.22163 +0.14995 +1.04403]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.177
+
+[t=0048] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53738 +0.01792 +1.49226]
+human_wrist  : [-0.23720 +0.10849 +1.25572]
+human_tcp    : [-0.22215 +0.15185 +1.03881]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.149
+
+[t=0049] approach_blend=0.006
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53507 +0.01848 +1.49021]
+human_wrist  : [-0.23778 +0.11026 +1.25052]
+human_tcp    : [-0.22235 +0.15383 +1.03367]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.120
+
+[t=0050] approach_blend=0.029
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53259 +0.01900 +1.48797]
+human_wrist  : [-0.23809 +0.11186 +1.24526]
+human_tcp    : [-0.22259 +0.15554 +1.02845]
+w_link7_eff  : 6.02
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.01
+ori_err_deg  : 12.095
+
+[t=0051] approach_blend=0.072
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53001 +0.01938 +1.48561]
+human_wrist  : [-0.23818 +0.11285 +1.23992]
+human_tcp    : [-0.22295 +0.15659 +1.02310]
+w_link7_eff  : 6.13
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.07
+ori_err_deg  : 12.076
+
+[t=0052] approach_blend=0.134
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52741 +0.01961 +1.48318]
+human_wrist  : [-0.23811 +0.11330 +1.23461]
+human_tcp    : [-0.22331 +0.15705 +1.01776]
+w_link7_eff  : 6.44
+w_elbow_eff  : 7.92
+w_ori_eff    : 5.25
+ori_err_deg  : 12.061
+
+[t=0053] approach_blend=0.211
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52484 +0.01978 +1.48074]
+human_wrist  : [-0.23794 +0.11346 +1.22939]
+human_tcp    : [-0.22343 +0.15723 +1.01252]
+w_link7_eff  : 7.04
+w_elbow_eff  : 7.82
+w_ori_eff    : 5.58
+ori_err_deg  : 12.044
+
+[t=0054] approach_blend=0.297
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52234 +0.01992 +1.47831]
+human_wrist  : [-0.23786 +0.11355 +1.22421]
+human_tcp    : [-0.22357 +0.15729 +1.00733]
+w_link7_eff  : 7.92
+w_elbow_eff  : 7.66
+w_ori_eff    : 6.06
+ori_err_deg  : 12.026
+
+[t=0055] approach_blend=0.384
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52025 +0.02129 +1.47614]
+human_wrist  : [-0.23818 +0.11451 +1.21923]
+human_tcp    : [-0.22399 +0.15733 +1.00215]
+w_link7_eff  : 8.96
+w_elbow_eff  : 7.47
+w_ori_eff    : 6.65
+ori_err_deg  : 11.925
+
+[t=0056] approach_blend=0.464
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51819 +0.02234 +1.47397]
+human_wrist  : [-0.23868 +0.11521 +1.21414]
+human_tcp    : [-0.22464 +0.15737 +0.99693]
+w_link7_eff  : 10.01
+w_elbow_eff  : 7.29
+w_ori_eff    : 7.23
+ori_err_deg  : 11.852
+
+[t=0057] approach_blend=0.531
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51617 +0.02326 +1.47181]
+human_wrist  : [-0.23929 +0.11580 +1.20906]
+human_tcp    : [-0.22526 +0.15741 +0.99174]
+w_link7_eff  : 10.91
+w_elbow_eff  : 7.13
+w_ori_eff    : 7.73
+ori_err_deg  : 11.789
+
+[t=0058] approach_blend=0.581
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51514 +0.02373 +1.47070]
+human_wrist  : [-0.23949 +0.11630 +1.20668]
+human_tcp    : [-0.22484 +0.15776 +0.98937]
+w_link7_eff  : 11.58
+w_elbow_eff  : 7.01
+w_ori_eff    : 8.10
+ori_err_deg  : 11.755
+
+[t=0059] approach_blend=0.612
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51515 +0.02385 +1.47070]
+human_wrist  : [-0.23953 +0.11647 +1.20667]
+human_tcp    : [-0.22415 +0.15791 +0.98941]
+w_link7_eff  : 11.99
+w_elbow_eff  : 6.94
+w_ori_eff    : 8.33
+ori_err_deg  : 11.744
+
+[t=0060] approach_blend=0.625
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51542 +0.02405 +1.47095]
+human_wrist  : [-0.23952 +0.11657 +1.20718]
+human_tcp    : [-0.22353 +0.15789 +0.98994]
+w_link7_eff  : 12.15
+w_elbow_eff  : 6.91
+w_ori_eff    : 8.41
+ori_err_deg  : 11.729
+
+[t=0061] approach_blend=0.618
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51564 +0.02413 +1.47118]
+human_wrist  : [-0.23934 +0.11669 +1.20782]
+human_tcp    : [-0.22273 +0.15804 +0.99063]
+w_link7_eff  : 12.06
+w_elbow_eff  : 6.92
+w_ori_eff    : 8.37
+ori_err_deg  : 11.722
+
+[t=0062] approach_blend=0.593
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51584 +0.02432 +1.47137]
+human_wrist  : [-0.23913 +0.11714 +1.20855]
+human_tcp    : [-0.22199 +0.15845 +0.99139]
+w_link7_eff  : 11.74
+w_elbow_eff  : 6.98
+w_ori_eff    : 8.19
+ori_err_deg  : 11.715
+
+[t=0063] approach_blend=0.550
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51607 +0.02463 +1.47157]
+human_wrist  : [-0.23896 +0.11793 +1.20934]
+human_tcp    : [-0.22138 +0.15906 +0.99219]
+w_link7_eff  : 11.17
+w_elbow_eff  : 7.08
+w_ori_eff    : 7.87
+ori_err_deg  : 11.706
+
+[t=0064] approach_blend=0.491
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51629 +0.02507 +1.47175]
+human_wrist  : [-0.23894 +0.11900 +1.20999]
+human_tcp    : [-0.22112 +0.15979 +0.99280]
+w_link7_eff  : 10.37
+w_elbow_eff  : 7.22
+w_ori_eff    : 7.43
+ori_err_deg  : 11.696
+
+[t=0065] approach_blend=0.418
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51644 +0.02557 +1.47184]
+human_wrist  : [-0.23902 +0.12016 +1.21040]
+human_tcp    : [-0.22113 +0.16044 +0.99311]
+w_link7_eff  : 9.40
+w_elbow_eff  : 7.40
+w_ori_eff    : 6.89
+ori_err_deg  : 11.686
+
+[t=0066] approach_blend=0.336
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51654 +0.02602 +1.47190]
+human_wrist  : [-0.23908 +0.12116 +1.21069]
+human_tcp    : [-0.22108 +0.16087 +0.99331]
+w_link7_eff  : 8.37
+w_elbow_eff  : 7.58
+w_ori_eff    : 6.31
+ori_err_deg  : 11.674
+
+[t=0067] approach_blend=0.251
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51669 +0.02641 +1.47201]
+human_wrist  : [-0.23918 +0.12200 +1.21102]
+human_tcp    : [-0.22103 +0.16124 +0.99357]
+w_link7_eff  : 7.42
+w_elbow_eff  : 7.75
+w_ori_eff    : 5.79
+ori_err_deg  : 11.664
+
+[t=0068] approach_blend=0.171
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51701 +0.02670 +1.47230]
+human_wrist  : [-0.23931 +0.12260 +1.21164]
+human_tcp    : [-0.22100 +0.16144 +0.99412]
+w_link7_eff  : 6.70
+w_elbow_eff  : 7.88
+w_ori_eff    : 5.39
+ori_err_deg  : 11.657
+
+[t=0069] approach_blend=0.102
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51759 +0.02693 +1.47287]
+human_wrist  : [-0.23942 +0.12301 +1.21277]
+human_tcp    : [-0.22096 +0.16139 +0.99518]
+w_link7_eff  : 6.26
+w_elbow_eff  : 7.95
+w_ori_eff    : 5.14
+ori_err_deg  : 11.652
+
+[t=0070] approach_blend=0.049
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51849 +0.02703 +1.47377]
+human_wrist  : [-0.23934 +0.12305 +1.21471]
+human_tcp    : [-0.22061 +0.16093 +0.99706]
+w_link7_eff  : 6.06
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.04
+ori_err_deg  : 11.650
+
+[t=0071] approach_blend=0.016
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.51970 +0.02693 +1.47500]
+human_wrist  : [-0.23897 +0.12252 +1.21748]
+human_tcp    : [-0.21987 +0.15990 +0.99978]
+w_link7_eff  : 6.01
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.651
+
+[t=0072] approach_blend=0.001
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52137 +0.02663 +1.47669]
+human_wrist  : [-0.23845 +0.12150 +1.22132]
+human_tcp    : [-0.21905 +0.15845 +1.00357]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.660
+
+[t=0073] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52367 +0.02617 +1.47900]
+human_wrist  : [-0.23774 +0.12013 +1.22666]
+human_tcp    : [-0.21789 +0.15672 +1.00889]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.675
+
+[t=0074] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.52665 +0.02557 +1.48191]
+human_wrist  : [-0.23685 +0.11851 +1.23363]
+human_tcp    : [-0.21643 +0.15485 +1.01588]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.697
+
+[t=0075] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53030 +0.02476 +1.48538]
+human_wrist  : [-0.23589 +0.11628 +1.24205]
+human_tcp    : [-0.21498 +0.15235 +1.02430]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.726
+
+[t=0076] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53466 +0.02373 +1.48939]
+human_wrist  : [-0.23483 +0.11332 +1.25203]
+human_tcp    : [-0.21342 +0.14907 +1.03427]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.762
+
+[t=0077] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.53953 +0.02259 +1.49370]
+human_wrist  : [-0.23366 +0.10997 +1.26333]
+human_tcp    : [-0.21154 +0.14544 +1.04559]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.800
+
+[t=0078] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54452 +0.02144 +1.49794]
+human_wrist  : [-0.23241 +0.10651 +1.27521]
+human_tcp    : [-0.20928 +0.14176 +1.05754]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.834
+
+[t=0079] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.54941 +0.02035 +1.50193]
+human_wrist  : [-0.23116 +0.10317 +1.28718]
+human_tcp    : [-0.20677 +0.13823 +1.06962]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.863
+
+[t=0080] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55414 +0.01931 +1.50563]
+human_wrist  : [-0.22992 +0.09981 +1.29907]
+human_tcp    : [-0.20420 +0.13467 +1.08164]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.888
+
+[t=0081] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.55867 +0.01825 +1.50905]
+human_wrist  : [-0.22864 +0.09622 +1.31092]
+human_tcp    : [-0.20150 +0.13083 +1.09361]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.910
+
+[t=0082] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.56312 +0.01714 +1.51229]
+human_wrist  : [-0.22739 +0.09223 +1.32280]
+human_tcp    : [-0.19887 +0.12650 +1.10562]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.929
+
+[t=0083] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.56764 +0.01594 +1.51547]
+human_wrist  : [-0.22634 +0.08771 +1.33482]
+human_tcp    : [-0.19655 +0.12149 +1.11773]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.949
+
+[t=0084] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.57230 +0.01462 +1.51863]
+human_wrist  : [-0.22558 +0.08242 +1.34702]
+human_tcp    : [-0.19452 +0.11555 +1.13001]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.967
+
+[t=0085] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.57706 +0.01316 +1.52173]
+human_wrist  : [-0.22518 +0.07632 +1.35907]
+human_tcp    : [-0.19299 +0.10867 +1.14210]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.984
+
+[t=0086] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.58175 +0.01165 +1.52468]
+human_wrist  : [-0.22515 +0.06971 +1.37065]
+human_tcp    : [-0.19201 +0.10127 +1.15371]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.002
+
+[t=0087] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.58629 +0.01016 +1.52741]
+human_wrist  : [-0.22541 +0.06303 +1.38169]
+human_tcp    : [-0.19140 +0.09390 +1.16479]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.018
+
+[t=0088] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.59062 +0.00877 +1.52993]
+human_wrist  : [-0.22596 +0.05657 +1.39209]
+human_tcp    : [-0.19116 +0.08682 +1.17523]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.032
+
+[t=0089] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.59469 +0.00748 +1.53220]
+human_wrist  : [-0.22675 +0.05041 +1.40169]
+human_tcp    : [-0.19110 +0.08010 +1.18489]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.042
+
+[t=0090] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.59844 +0.00628 +1.53423]
+human_wrist  : [-0.22770 +0.04457 +1.41033]
+human_tcp    : [-0.19109 +0.07369 +1.19361]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.046
+
+[t=0091] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.60176 +0.00516 +1.53596]
+human_wrist  : [-0.22872 +0.03896 +1.41779]
+human_tcp    : [-0.19111 +0.06752 +1.20117]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.046
+
+[t=0092] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.60474 +0.00409 +1.53748]
+human_wrist  : [-0.22981 +0.03353 +1.42422]
+human_tcp    : [-0.19120 +0.06150 +1.20769]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.042
+
+[t=0093] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.60757 +0.00308 +1.53888]
+human_wrist  : [-0.23106 +0.02828 +1.42996]
+human_tcp    : [-0.19146 +0.05567 +1.21354]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.036
+
+[t=0094] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61039 +0.00213 +1.54024]
+human_wrist  : [-0.23250 +0.02327 +1.43527]
+human_tcp    : [-0.19185 +0.05010 +1.21898]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.029
+
+[t=0095] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61322 +0.00124 +1.54157]
+human_wrist  : [-0.23413 +0.01847 +1.44028]
+human_tcp    : [-0.19236 +0.04474 +1.22413]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.020
+
+[t=0096] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61606 +0.00040 +1.54286]
+human_wrist  : [-0.23589 +0.01379 +1.44510]
+human_tcp    : [-0.19296 +0.03950 +1.22911]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.010
+
+[t=0097] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.61889 -0.00041 +1.54412]
+human_wrist  : [-0.23774 +0.00918 +1.44981]
+human_tcp    : [-0.19364 +0.03429 +1.23398]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.999
+
+[t=0098] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62167 -0.00125 +1.54532]
+human_wrist  : [-0.23962 +0.00466 +1.45440]
+human_tcp    : [-0.19432 +0.02916 +1.23875]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.992
+
+[t=0099] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62445 -0.00185 +1.54649]
+human_wrist  : [-0.24158 +0.00224 +1.45901]
+human_tcp    : [-0.19492 +0.02412 +1.24337]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.062
+
+[t=0100] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62690 -0.00379 +1.54748]
+human_wrist  : [-0.24333 -0.00469 +1.46301]
+human_tcp    : [-0.19545 +0.01921 +1.24786]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.046
+
+[t=0101] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.62939 -0.00441 +1.54847]
+human_wrist  : [-0.24517 -0.00882 +1.46713]
+human_tcp    : [-0.19591 +0.01444 +1.25221]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.024
+
+[t=0102] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63176 -0.00498 +1.54939]
+human_wrist  : [-0.24697 -0.01273 +1.47103]
+human_tcp    : [-0.19624 +0.00991 +1.25639]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.001
+
+[t=0103] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63397 -0.00558 +1.55023]
+human_wrist  : [-0.24870 -0.01630 +1.47464]
+human_tcp    : [-0.19642 +0.00566 +1.26030]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.986
+
+[t=0104] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63605 -0.00617 +1.55101]
+human_wrist  : [-0.25036 -0.01946 +1.47801]
+human_tcp    : [-0.19656 +0.00170 +1.26397]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.983
+
+[t=0105] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63803 -0.00660 +1.55173]
+human_wrist  : [-0.25198 -0.02258 +1.48118]
+human_tcp    : [-0.19669 -0.00197 +1.26747]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.961
+
+[t=0106] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63987 -0.00704 +1.55238]
+human_wrist  : [-0.25351 -0.02522 +1.48411]
+human_tcp    : [-0.19680 -0.00529 +1.27071]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.953
+
+[t=0107] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64147 -0.00773 +1.55293]
+human_wrist  : [-0.25492 -0.02849 +1.48652]
+human_tcp    : [-0.19688 -0.00817 +1.27351]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 11.933
+
+[t=0108] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64245 -0.01047 +1.55320]
+human_wrist  : [-0.25616 -0.03750 +1.48754]
+human_tcp    : [-0.19696 -0.01062 +1.27557]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.233
+
+[t=0109] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64340 -0.01231 +1.55346]
+human_wrist  : [-0.25757 -0.04436 +1.48734]
+human_tcp    : [-0.19712 -0.01256 +1.27642]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.767
+
+[t=0110] approach_blend=0.003
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64411 -0.01127 +1.55374]
+human_wrist  : [-0.25815 -0.04219 +1.48784]
+human_tcp    : [-0.19725 -0.01414 +1.27651]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.272
+
+[t=0111] approach_blend=0.011
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64446 -0.01141 +1.55386]
+human_wrist  : [-0.25863 -0.04320 +1.48758]
+human_tcp    : [-0.19732 -0.01551 +1.27632]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 12.254
+
+[t=0112] approach_blend=0.024
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64459 -0.01155 +1.55390]
+human_wrist  : [-0.25895 -0.04403 +1.48686]
+human_tcp    : [-0.19737 -0.01672 +1.27563]
+w_link7_eff  : 6.02
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.01
+ori_err_deg  : 12.240
+
+[t=0113] approach_blend=0.038
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64314 -0.01380 +1.55331]
+human_wrist  : [-0.25869 -0.05466 +1.48414]
+human_tcp    : [-0.19756 -0.01780 +1.27423]
+w_link7_eff  : 6.04
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.02
+ori_err_deg  : 14.222
+
+[t=0114] approach_blend=0.053
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64273 -0.01388 +1.55316]
+human_wrist  : [-0.25869 -0.05584 +1.48238]
+human_tcp    : [-0.19779 -0.01880 +1.27244]
+w_link7_eff  : 6.07
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.04
+ori_err_deg  : 15.168
+
+[t=0115] approach_blend=0.066
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64226 -0.01409 +1.55299]
+human_wrist  : [-0.25856 -0.05650 +1.48058]
+human_tcp    : [-0.19804 -0.01982 +1.27047]
+w_link7_eff  : 6.11
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.06
+ori_err_deg  : 15.166
+
+[t=0116] approach_blend=0.076
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64166 -0.01438 +1.55276]
+human_wrist  : [-0.25834 -0.05735 +1.47870]
+human_tcp    : [-0.19830 -0.02091 +1.26841]
+w_link7_eff  : 6.15
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.08
+ori_err_deg  : 15.184
+
+[t=0117] approach_blend=0.083
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64096 -0.01470 +1.55250]
+human_wrist  : [-0.25809 -0.05893 +1.47690]
+human_tcp    : [-0.19870 -0.02218 +1.26647]
+w_link7_eff  : 6.17
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.10
+ori_err_deg  : 15.296
+
+[t=0118] approach_blend=0.087
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63975 -0.01569 +1.55202]
+human_wrist  : [-0.25773 -0.06428 +1.47484]
+human_tcp    : [-0.19923 -0.02370 +1.26487]
+w_link7_eff  : 6.19
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.11
+ori_err_deg  : 16.117
+
+[t=0119] approach_blend=0.089
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63896 -0.01697 +1.55167]
+human_wrist  : [-0.25748 -0.06798 +1.47335]
+human_tcp    : [-0.19982 -0.02549 +1.26352]
+w_link7_eff  : 6.20
+w_elbow_eff  : 7.96
+w_ori_eff    : 5.11
+ori_err_deg  : 16.013
+
+[t=0120] approach_blend=0.089
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63819 -0.01752 +1.55136]
+human_wrist  : [-0.25707 -0.07017 +1.47239]
+human_tcp    : [-0.20037 -0.02751 +1.26234]
+w_link7_eff  : 6.20
+w_elbow_eff  : 7.96
+w_ori_eff    : 5.11
+ori_err_deg  : 16.047
+
+[t=0121] approach_blend=0.087
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63734 -0.01813 +1.55101]
+human_wrist  : [-0.25657 -0.07255 +1.47153]
+human_tcp    : [-0.20078 -0.02971 +1.26127]
+w_link7_eff  : 6.19
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.11
+ori_err_deg  : 16.081
+
+[t=0122] approach_blend=0.086
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63642 -0.01874 +1.55063]
+human_wrist  : [-0.25600 -0.07489 +1.47068]
+human_tcp    : [-0.20095 -0.03196 +1.26024]
+w_link7_eff  : 6.19
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.10
+ori_err_deg  : 16.109
+
+[t=0123] approach_blend=0.084
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63549 -0.01931 +1.55025]
+human_wrist  : [-0.25542 -0.07704 +1.46977]
+human_tcp    : [-0.20087 -0.03418 +1.25919]
+w_link7_eff  : 6.18
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.10
+ori_err_deg  : 16.128
+
+[t=0124] approach_blend=0.082
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63462 -0.01984 +1.54989]
+human_wrist  : [-0.25490 -0.07897 +1.46877]
+human_tcp    : [-0.20065 -0.03627 +1.25808]
+w_link7_eff  : 6.17
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.10
+ori_err_deg  : 16.138
+
+[t=0125] approach_blend=0.080
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63387 -0.02031 +1.54957]
+human_wrist  : [-0.25452 -0.08074 +1.46771]
+human_tcp    : [-0.20042 -0.03823 +1.25695]
+w_link7_eff  : 6.16
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.09
+ori_err_deg  : 16.141
+
+[t=0126] approach_blend=0.077
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63327 -0.02096 +1.54930]
+human_wrist  : [-0.25433 -0.08276 +1.46655]
+human_tcp    : [-0.20023 -0.04016 +1.25581]
+w_link7_eff  : 6.15
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.08
+ori_err_deg  : 16.225
+
+[t=0127] approach_blend=0.073
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63281 -0.02136 +1.54909]
+human_wrist  : [-0.25427 -0.08439 +1.46547]
+human_tcp    : [-0.20012 -0.04207 +1.25468]
+w_link7_eff  : 6.14
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.08
+ori_err_deg  : 16.217
+
+[t=0128] approach_blend=0.068
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63244 -0.02204 +1.54890]
+human_wrist  : [-0.25437 -0.08647 +1.46423]
+human_tcp    : [-0.20006 -0.04396 +1.25352]
+w_link7_eff  : 6.12
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.07
+ori_err_deg  : 16.332
+
+[t=0129] approach_blend=0.061
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63216 -0.02240 +1.54877]
+human_wrist  : [-0.25452 -0.08803 +1.46308]
+human_tcp    : [-0.20006 -0.04586 +1.25234]
+w_link7_eff  : 6.10
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.05
+ori_err_deg  : 16.317
+
+[t=0130] approach_blend=0.053
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63194 -0.02296 +1.54864]
+human_wrist  : [-0.25478 -0.08991 +1.46184]
+human_tcp    : [-0.20012 -0.04776 +1.25115]
+w_link7_eff  : 6.07
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.04
+ori_err_deg  : 16.387
+
+[t=0131] approach_blend=0.042
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63177 -0.02332 +1.54855]
+human_wrist  : [-0.25508 -0.09150 +1.46068]
+human_tcp    : [-0.20025 -0.04968 +1.24996]
+w_link7_eff  : 6.05
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.03
+ori_err_deg  : 16.377
+
+[t=0132] approach_blend=0.031
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63164 -0.02401 +1.54844]
+human_wrist  : [-0.25549 -0.09364 +1.45942]
+human_tcp    : [-0.20043 -0.05161 +1.24881]
+w_link7_eff  : 6.03
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.01
+ori_err_deg  : 16.513
+
+[t=0133] approach_blend=0.020
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63155 -0.02435 +1.54838]
+human_wrist  : [-0.25588 -0.09522 +1.45831]
+human_tcp    : [-0.20065 -0.05356 +1.24766]
+w_link7_eff  : 6.01
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.01
+ori_err_deg  : 16.494
+
+[t=0134] approach_blend=0.010
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63149 -0.02487 +1.54831]
+human_wrist  : [-0.25633 -0.09712 +1.45721]
+human_tcp    : [-0.20092 -0.05555 +1.24659]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.552
+
+[t=0135] approach_blend=0.003
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63145 -0.02528 +1.54827]
+human_wrist  : [-0.25678 -0.09888 +1.45624]
+human_tcp    : [-0.20124 -0.05758 +1.24561]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.561
+
+[t=0136] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63143 -0.02587 +1.54821]
+human_wrist  : [-0.25727 -0.10096 +1.45532]
+human_tcp    : [-0.20163 -0.05964 +1.24472]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.643
+
+[t=0137] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63143 -0.02625 +1.54817]
+human_wrist  : [-0.25774 -0.10282 +1.45462]
+human_tcp    : [-0.20208 -0.06175 +1.24397]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.631
+
+[t=0138] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63169 -0.02712 +1.54820]
+human_wrist  : [-0.25859 -0.10591 +1.45411]
+human_tcp    : [-0.20305 -0.06420 +1.24355]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.845
+
+[t=0139] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63226 -0.02757 +1.54838]
+human_wrist  : [-0.25972 -0.10878 +1.45410]
+human_tcp    : [-0.20456 -0.06716 +1.24343]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 16.837
+
+[t=0140] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63303 -0.02867 +1.54858]
+human_wrist  : [-0.26131 -0.11314 +1.45397]
+human_tcp    : [-0.20647 -0.07052 +1.24342]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.130
+
+[t=0141] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63407 -0.02917 +1.54893]
+human_wrist  : [-0.26311 -0.11683 +1.45421]
+human_tcp    : [-0.20889 -0.07426 +1.24349]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.117
+
+[t=0142] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63536 -0.03050 +1.54929]
+human_wrist  : [-0.26556 -0.12248 +1.45417]
+human_tcp    : [-0.21175 -0.07832 +1.24367]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.573
+
+[t=0143] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63695 -0.03097 +1.54983]
+human_wrist  : [-0.26812 -0.12668 +1.45461]
+human_tcp    : [-0.21492 -0.08260 +1.24393]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.543
+
+[t=0144] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.63873 -0.03212 +1.55037]
+human_wrist  : [-0.27125 -0.13242 +1.45469]
+human_tcp    : [-0.21838 -0.08702 +1.24421]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.935
+
+[t=0145] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64071 -0.03248 +1.55105]
+human_wrist  : [-0.27440 -0.13672 +1.45509]
+human_tcp    : [-0.22211 -0.09149 +1.24444]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 17.887
+
+[t=0146] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64283 -0.03363 +1.55167]
+human_wrist  : [-0.27817 -0.14286 +1.45497]
+human_tcp    : [-0.22616 -0.09596 +1.24461]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.400
+
+[t=0147] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64516 -0.03385 +1.55245]
+human_wrist  : [-0.28182 -0.14708 +1.45534]
+human_tcp    : [-0.23051 -0.10039 +1.24476]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.339
+
+[t=0148] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.64757 -0.03486 +1.55315]
+human_wrist  : [-0.28614 -0.15328 +1.45512]
+human_tcp    : [-0.23510 -0.10480 +1.24487]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.899
+
+[t=0149] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65011 -0.03496 +1.55397]
+human_wrist  : [-0.29018 -0.15742 +1.45541]
+human_tcp    : [-0.23992 -0.10917 +1.24492]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.826
+
+[t=0150] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65272 -0.03562 +1.55472]
+human_wrist  : [-0.29476 -0.16299 +1.45520]
+human_tcp    : [-0.24503 -0.11336 +1.24491]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.265
+
+[t=0151] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.65542 -0.03587 +1.55553]
+human_wrist  : [-0.29924 -0.16755 +1.45524]
+human_tcp    : [-0.25034 -0.11738 +1.24489]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.434
+
+[t=0152] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66680 -0.03308 +1.55908]
+human_wrist  : [-0.31516 -0.17175 +1.45241]
+human_tcp    : [-0.25585 -0.12110 +1.24487]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.146
+
+[t=0153] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.66966 -0.03305 +1.55982]
+human_wrist  : [-0.32003 -0.17604 +1.45221]
+human_tcp    : [-0.26159 -0.12434 +1.24469]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.528
+
+[t=0154] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67271 -0.03247 +1.56065]
+human_wrist  : [-0.32462 -0.17851 +1.45215]
+human_tcp    : [-0.26748 -0.12688 +1.24425]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.451
+
+[t=0155] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67590 -0.03168 +1.56149]
+human_wrist  : [-0.32923 -0.18017 +1.45181]
+human_tcp    : [-0.27357 -0.12857 +1.24349]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.376
+
+[t=0156] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.67922 -0.03073 +1.56234]
+human_wrist  : [-0.33405 -0.18153 +1.45106]
+human_tcp    : [-0.27985 -0.12943 +1.24248]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.496
+
+[t=0157] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68284 -0.02946 +1.56325]
+human_wrist  : [-0.33893 -0.18189 +1.45032]
+human_tcp    : [-0.28642 -0.12983 +1.24130]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.410
+
+[t=0158] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68668 -0.02807 +1.56416]
+human_wrist  : [-0.34435 -0.18257 +1.44929]
+human_tcp    : [-0.29344 -0.13007 +1.23999]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.548
+
+[t=0159] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68719 -0.02800 +1.56427]
+human_wrist  : [-0.34561 -0.18387 +1.44899]
+human_tcp    : [-0.30080 -0.13025 +1.23857]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.562
+
+[t=0160] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68202 -0.02979 +1.56305]
+human_wrist  : [-0.33849 -0.18315 +1.45022]
+human_tcp    : [-0.30842 -0.13004 +1.23707]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.976
+
+[t=0161] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.68656 -0.02773 +1.56417]
+human_wrist  : [-0.34429 -0.18211 +1.44891]
+human_tcp    : [-0.31619 -0.12930 +1.23542]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.861
+
+[t=0162] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.69120 -0.02555 +1.56524]
+human_wrist  : [-0.35017 -0.18069 +1.44738]
+human_tcp    : [-0.32387 -0.12833 +1.23355]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.741
+
+[t=0163] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.69588 -0.02330 +1.56623]
+human_wrist  : [-0.35612 -0.17911 +1.44564]
+human_tcp    : [-0.33153 -0.12729 +1.23147]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.621
+
+[t=0164] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70058 -0.02100 +1.56715]
+human_wrist  : [-0.36211 -0.17740 +1.44372]
+human_tcp    : [-0.33909 -0.12618 +1.22923]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.503
+
+[t=0165] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70523 -0.01864 +1.56797]
+human_wrist  : [-0.36801 -0.17537 +1.44156]
+human_tcp    : [-0.34644 -0.12476 +1.22678]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.389
+
+[t=0166] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.69903 -0.02073 +1.56692]
+human_wrist  : [-0.35966 -0.17244 +1.44016]
+human_tcp    : [-0.35350 -0.12308 +1.22410]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.998
+
+[t=0167] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70324 -0.01852 +1.56770]
+human_wrist  : [-0.36517 -0.17006 +1.43729]
+human_tcp    : [-0.36021 -0.12152 +1.22101]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.933
+
+[t=0168] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70705 -0.01650 +1.56833]
+human_wrist  : [-0.37049 -0.16780 +1.43382]
+human_tcp    : [-0.36645 -0.12022 +1.21731]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.866
+
+[t=0169] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71055 -0.01460 +1.56887]
+human_wrist  : [-0.37558 -0.16546 +1.42995]
+human_tcp    : [-0.37223 -0.11892 +1.21320]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.799
+
+[t=0170] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71382 -0.01275 +1.56933]
+human_wrist  : [-0.38040 -0.16293 +1.42603]
+human_tcp    : [-0.37762 -0.11747 +1.20904]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.746
+
+[t=0171] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71688 -0.01101 +1.56972]
+human_wrist  : [-0.38509 -0.16053 +1.42199]
+human_tcp    : [-0.38264 -0.11623 +1.20476]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.679
+
+[t=0172] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71953 -0.00953 +1.57003]
+human_wrist  : [-0.38960 -0.15853 +1.41770]
+human_tcp    : [-0.38731 -0.11537 +1.20024]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.612
+
+[t=0173] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72165 -0.00837 +1.57025]
+human_wrist  : [-0.39379 -0.15686 +1.41305]
+human_tcp    : [-0.39149 -0.11478 +1.19538]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.546
+
+[t=0174] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72324 -0.00749 +1.57041]
+human_wrist  : [-0.39762 -0.15544 +1.40809]
+human_tcp    : [-0.39531 -0.11430 +1.19024]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.488
+
+[t=0175] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72445 -0.00682 +1.57052]
+human_wrist  : [-0.40118 -0.15419 +1.40308]
+human_tcp    : [-0.39878 -0.11393 +1.18506]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.434
+
+[t=0176] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72540 -0.00634 +1.57060]
+human_wrist  : [-0.40462 -0.15325 +1.39803]
+human_tcp    : [-0.40216 -0.11382 +1.17987]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.382
+
+[t=0177] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72618 -0.00601 +1.57067]
+human_wrist  : [-0.40807 -0.15267 +1.39303]
+human_tcp    : [-0.40564 -0.11400 +1.17473]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.332
+
+[t=0178] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72674 -0.00557 +1.57071]
+human_wrist  : [-0.41168 -0.15266 +1.38806]
+human_tcp    : [-0.40927 -0.11438 +1.16969]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.376
+
+[t=0179] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72740 -0.00537 +1.57076]
+human_wrist  : [-0.41522 -0.15239 +1.38317]
+human_tcp    : [-0.41304 -0.11474 +1.16469]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.332
+
+[t=0180] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72792 -0.00357 +1.57083]
+human_wrist  : [-0.41802 -0.15231 +1.38083]
+human_tcp    : [-0.41536 -0.11621 +1.16210]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.250
+
+[t=0181] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72888 -0.00242 +1.57090]
+human_wrist  : [-0.41986 -0.15199 +1.38011]
+human_tcp    : [-0.41679 -0.11828 +1.16099]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.901
+
+[t=0182] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72960 -0.00231 +1.57095]
+human_wrist  : [-0.42190 -0.15323 +1.37909]
+human_tcp    : [-0.41813 -0.12036 +1.15986]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.832
+
+[t=0183] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72994 -0.00233 +1.57097]
+human_wrist  : [-0.42379 -0.15485 +1.37791]
+human_tcp    : [-0.41945 -0.12257 +1.15860]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.805
+
+[t=0184] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72984 -0.00241 +1.57096]
+human_wrist  : [-0.42570 -0.15710 +1.37645]
+human_tcp    : [-0.42077 -0.12502 +1.15713]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.875
+
+[t=0185] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72960 -0.00272 +1.57094]
+human_wrist  : [-0.42757 -0.15947 +1.37479]
+human_tcp    : [-0.42223 -0.12767 +1.15544]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.909
+
+[t=0186] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72913 -0.00316 +1.57091]
+human_wrist  : [-0.42963 -0.16228 +1.37281]
+human_tcp    : [-0.42389 -0.13050 +1.15346]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.006
+
+[t=0187] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72844 -0.00377 +1.57086]
+human_wrist  : [-0.43181 -0.16531 +1.37041]
+human_tcp    : [-0.42569 -0.13362 +1.15106]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.100
+
+[t=0188] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72757 -0.00385 +1.57080]
+human_wrist  : [-0.43326 -0.16700 +1.36826]
+human_tcp    : [-0.42717 -0.13697 +1.14867]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.836
+
+[t=0189] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72648 -0.00453 +1.57071]
+human_wrist  : [-0.43521 -0.17026 +1.36589]
+human_tcp    : [-0.42832 -0.14039 +1.14630]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 18.917
+
+[t=0190] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72590 -0.00754 +1.57061]
+human_wrist  : [-0.43824 -0.17614 +1.36305]
+human_tcp    : [-0.42914 -0.14383 +1.14389]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.542
+
+[t=0191] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72488 -0.00897 +1.57050]
+human_wrist  : [-0.43973 -0.17906 +1.36070]
+human_tcp    : [-0.42966 -0.14717 +1.14152]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.476
+
+[t=0192] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72406 -0.01018 +1.57040]
+human_wrist  : [-0.44093 -0.18168 +1.35901]
+human_tcp    : [-0.43002 -0.14997 +1.13985]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.426
+
+[t=0193] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72343 -0.01110 +1.57032]
+human_wrist  : [-0.44174 -0.18374 +1.35794]
+human_tcp    : [-0.43010 -0.15205 +1.13881]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.391
+
+[t=0194] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72308 -0.01167 +1.57027]
+human_wrist  : [-0.44211 -0.18532 +1.35776]
+human_tcp    : [-0.42982 -0.15360 +1.13867]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.367
+
+[t=0195] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72348 -0.01155 +1.57031]
+human_wrist  : [-0.44212 -0.18646 +1.35934]
+human_tcp    : [-0.42981 -0.15468 +1.14026]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.364
+
+[t=0196] approach_blend=0.000
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72489 -0.01055 +1.57045]
+human_wrist  : [-0.44200 -0.18704 +1.36289]
+human_tcp    : [-0.43021 -0.15537 +1.14377]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 19.371
+
+[t=0197] approach_blend=0.002
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72730 -0.01028 +1.57064]
+human_wrist  : [-0.44317 -0.19001 +1.36758]
+human_tcp    : [-0.43058 -0.15587 +1.14888]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 20.137
+
+[t=0198] approach_blend=0.007
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72903 -0.00916 +1.57079]
+human_wrist  : [-0.44447 -0.19401 +1.37301]
+human_tcp    : [-0.43071 -0.15624 +1.15497]
+w_link7_eff  : 6.00
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 21.534
+
+[t=0199] approach_blend=0.016
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73160 -0.00691 +1.57100]
+human_wrist  : [-0.44391 -0.19327 +1.37924]
+human_tcp    : [-0.43066 -0.15652 +1.16099]
+w_link7_eff  : 6.01
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.00
+ori_err_deg  : 21.524
+
+[t=0200] approach_blend=0.027
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73381 -0.00487 +1.57115]
+human_wrist  : [-0.44340 -0.19215 +1.38447]
+human_tcp    : [-0.43060 -0.15668 +1.16598]
+w_link7_eff  : 6.02
+w_elbow_eff  : 8.00
+w_ori_eff    : 5.01
+ori_err_deg  : 21.514
+
+[t=0201] approach_blend=0.042
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73546 -0.00322 +1.57125]
+human_wrist  : [-0.44292 -0.19075 +1.38818]
+human_tcp    : [-0.43056 -0.15679 +1.16944]
+w_link7_eff  : 6.05
+w_elbow_eff  : 7.99
+w_ori_eff    : 5.03
+ori_err_deg  : 21.504
+
+[t=0202] approach_blend=0.059
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73663 -0.00218 +1.57131]
+human_wrist  : [-0.44269 -0.18944 +1.39021]
+human_tcp    : [-0.43054 -0.15691 +1.17124]
+w_link7_eff  : 6.09
+w_elbow_eff  : 7.98
+w_ori_eff    : 5.05
+ori_err_deg  : 21.564
+
+[t=0203] approach_blend=0.079
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73470 -0.00452 +1.57120]
+human_wrist  : [-0.44065 -0.19219 +1.39070]
+human_tcp    : [-0.43065 -0.15709 +1.17201]
+w_link7_eff  : 6.16
+w_elbow_eff  : 7.97
+w_ori_eff    : 5.09
+ori_err_deg  : 22.919
+
+[t=0204] approach_blend=0.102
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73536 -0.00366 +1.57124]
+human_wrist  : [-0.44078 -0.19040 +1.39064]
+human_tcp    : [-0.43125 -0.15725 +1.17163]
+w_link7_eff  : 6.26
+w_elbow_eff  : 7.95
+w_ori_eff    : 5.15
+ori_err_deg  : 22.894
+
+[t=0205] approach_blend=0.127
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73580 -0.00299 +1.57127]
+human_wrist  : [-0.44128 -0.18836 +1.38917]
+human_tcp    : [-0.43213 -0.15720 +1.16985]
+w_link7_eff  : 6.40
+w_elbow_eff  : 7.93
+w_ori_eff    : 5.22
+ori_err_deg  : 22.857
+
+[t=0206] approach_blend=0.154
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.73595 -0.00255 +1.57128]
+human_wrist  : [-0.44222 -0.18609 +1.38608]
+human_tcp    : [-0.43334 -0.15688 +1.16648]
+w_link7_eff  : 6.57
+w_elbow_eff  : 7.90
+w_ori_eff    : 5.32
+ori_err_deg  : 22.807
+
+[t=0207] approach_blend=0.183
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72651 -0.00968 +1.57060]
+human_wrist  : [-0.43605 -0.19332 +1.38041]
+human_tcp    : [-0.43483 -0.15603 +1.16186]
+w_link7_eff  : 6.79
+w_elbow_eff  : 7.86
+w_ori_eff    : 5.44
+ori_err_deg  : 26.130
+
+[t=0208] approach_blend=0.213
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72662 -0.00913 +1.57063]
+human_wrist  : [-0.43759 -0.18978 +1.37547]
+human_tcp    : [-0.43647 -0.15456 +1.15658]
+w_link7_eff  : 7.05
+w_elbow_eff  : 7.81
+w_ori_eff    : 5.58
+ori_err_deg  : 26.060
+
+[t=0209] approach_blend=0.245
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72694 -0.00831 +1.57067]
+human_wrist  : [-0.43939 -0.18551 +1.37023]
+human_tcp    : [-0.43823 -0.15260 +1.15098]
+w_link7_eff  : 7.36
+w_elbow_eff  : 7.76
+w_ori_eff    : 5.75
+ori_err_deg  : 25.976
+
+[t=0210] approach_blend=0.278
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72732 -0.00738 +1.57072]
+human_wrist  : [-0.44152 -0.18074 +1.36450]
+human_tcp    : [-0.44033 -0.15038 +1.14488]
+w_link7_eff  : 7.70
+w_elbow_eff  : 7.70
+w_ori_eff    : 5.95
+ori_err_deg  : 25.881
+
+[t=0211] approach_blend=0.312
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72765 -0.00644 +1.57076]
+human_wrist  : [-0.44396 -0.17557 +1.35821]
+human_tcp    : [-0.44278 -0.14794 +1.13823]
+w_link7_eff  : 8.09
+w_elbow_eff  : 7.63
+w_ori_eff    : 6.16
+ori_err_deg  : 25.776
+
+[t=0212] approach_blend=0.347
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72794 -0.00548 +1.57080]
+human_wrist  : [-0.44673 -0.17008 +1.35151]
+human_tcp    : [-0.44565 -0.14531 +1.13119]
+w_link7_eff  : 8.50
+w_elbow_eff  : 7.56
+w_ori_eff    : 6.39
+ori_err_deg  : 25.664
+
+[t=0213] approach_blend=0.382
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72810 -0.00458 +1.57082]
+human_wrist  : [-0.44964 -0.16444 +1.34462]
+human_tcp    : [-0.44849 -0.14276 +1.12398]
+w_link7_eff  : 8.94
+w_elbow_eff  : 7.48
+w_ori_eff    : 6.63
+ori_err_deg  : 25.533
+
+[t=0214] approach_blend=0.417
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72794 -0.00388 +1.57082]
+human_wrist  : [-0.45243 -0.15890 +1.33775]
+human_tcp    : [-0.45091 -0.14053 +1.11680]
+w_link7_eff  : 9.40
+w_elbow_eff  : 7.40
+w_ori_eff    : 6.89
+ori_err_deg  : 25.383
+
+[t=0215] approach_blend=0.452
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72734 -0.00352 +1.57079]
+human_wrist  : [-0.45511 -0.15370 +1.33079]
+human_tcp    : [-0.45335 -0.13852 +1.10960]
+w_link7_eff  : 9.86
+w_elbow_eff  : 7.31
+w_ori_eff    : 7.14
+ori_err_deg  : 25.238
+
+[t=0216] approach_blend=0.486
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72191 -0.00694 +1.57031]
+human_wrist  : [-0.45808 -0.15961 +1.32263]
+human_tcp    : [-0.45581 -0.13618 +1.10217]
+w_link7_eff  : 10.31
+w_elbow_eff  : 7.23
+w_ori_eff    : 7.39
+ori_err_deg  : 27.165
+
+[t=0217] approach_blend=0.518
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.72034 -0.00707 +1.57017]
+human_wrist  : [-0.45976 -0.15415 +1.31576]
+human_tcp    : [-0.45773 -0.13397 +1.09497]
+w_link7_eff  : 10.75
+w_elbow_eff  : 7.16
+w_ori_eff    : 7.64
+ori_err_deg  : 27.008
+
+[t=0218] approach_blend=0.549
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71835 -0.00747 +1.56997]
+human_wrist  : [-0.46080 -0.14912 +1.30946]
+human_tcp    : [-0.45876 -0.13228 +1.08840]
+w_link7_eff  : 11.16
+w_elbow_eff  : 7.08
+w_ori_eff    : 7.87
+ori_err_deg  : 26.850
+
+[t=0219] approach_blend=0.577
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71584 -0.00824 +1.56970]
+human_wrist  : [-0.46138 -0.14445 +1.30331]
+human_tcp    : [-0.45938 -0.13087 +1.08202]
+w_link7_eff  : 11.53
+w_elbow_eff  : 7.02
+w_ori_eff    : 8.07
+ori_err_deg  : 26.700
+
+[t=0220] approach_blend=0.603
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.71253 -0.01001 +1.56928]
+human_wrist  : [-0.46197 -0.14226 +1.29727]
+human_tcp    : [-0.45943 -0.12956 +1.07593]
+w_link7_eff  : 11.87
+w_elbow_eff  : 6.96
+w_ori_eff    : 8.26
+ori_err_deg  : 27.270
+
+[t=0221] approach_blend=0.625
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70914 -0.01133 +1.56883]
+human_wrist  : [-0.46109 -0.13826 +1.29203]
+human_tcp    : [-0.45854 -0.12889 +1.07053]
+w_link7_eff  : 12.16
+w_elbow_eff  : 6.91
+w_ori_eff    : 8.42
+ori_err_deg  : 27.110
+
+[t=0222] approach_blend=0.645
+human_shoulder:[-0.75000 +0.00000 +1.24500]
+human_elbow  : [-0.70569 -0.01348 +1.56829]
+human_wrist  : [-0.45961 -0.13345 +1.28666]
+human_tcp    : [-0.45759 -0.12838 +1.06502]
+w_link7_eff  : 12.40
+w_elbow_eff  : 6.86
+w_ori_eff    : 8.56
+ori_err_deg  : 25.853
