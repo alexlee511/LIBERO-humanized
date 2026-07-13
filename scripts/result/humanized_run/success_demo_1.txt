@@ -1,5 +1,0 @@
-demo_idx=1
-task_success=True
-task_success_step=271
-total_steps=279
-humanized=yes

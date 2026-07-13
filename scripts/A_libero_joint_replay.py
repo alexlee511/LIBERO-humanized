@@ -227,6 +227,34 @@ def get_gripper_qpos_indices(sim):
         idx.append(int(adr))
     return idx  # len=2
 
+
+def gripper_qpos_to_width(gripper_qpos):
+    arr = np.asarray(gripper_qpos, dtype=np.float32)
+    if arr.shape[-1] != 2:
+        raise ValueError(f"Expected gripper qpos with last dim 2, got shape {arr.shape}")
+    return np.abs(arr[..., 0] - arr[..., 1]).astype(np.float32)
+
+
+def _read_existing_original_replay_lines(success_path: str):
+    if not os.path.isfile(success_path):
+        return []
+
+    lines_to_keep = []
+    in_orig_block = False
+    with open(success_path, "r", errors="ignore") as handle:
+        for line in handle:
+            stripped = line.strip()
+            if stripped == "# original demo replay":
+                in_orig_block = True
+                lines_to_keep.append(line if line.endswith("\n") else line + "\n")
+                continue
+            if in_orig_block:
+                if stripped.startswith("demo_replay_"):
+                    lines_to_keep.append(line if line.endswith("\n") else line + "\n")
+                    continue
+                break
+    return lines_to_keep
+
 def unwrap_mj(sim):
     """
     Return (raw_model, raw_data, forward_fn, qpos_array) that works across robosuite wrappers.
@@ -439,6 +467,9 @@ def joints_target_to_action(
     action_dim,
     Kp=1.0,
     dq_target=None,  # feedforward: q_human[t+1] - q_human[t], shape (7,)
+    lead_compensation=0.0,  # lead gain K_lead: target += K_lead * (q[t+1]-q[t])
+    dq_lead=None,    # q_human[t+1] - q_human[t] for lead compensation
+    per_joint_lead_gains=None,  # (7,) array of per-joint lead gains; overrides scalar lead_compensation
 ):
     """
     Build normalized action for JOINT_POSITION controller:
@@ -477,6 +508,26 @@ def joints_target_to_action(
     #   u = (Kp * dq_des + dq_target) / dq_max
     #   After scale_action: goal = q_cur + Kp*(q_target-q_cur) + (q_human[t+1]-q_human[t])
     #   This anticipates future target position, reducing tracking lag.
+    #
+    # Lead compensation (lead_compensation > 0, dq_lead != None):
+    #   q_target_adjusted = q_target + K_lead * dq_lead
+    #   This aims AHEAD of the current waypoint by K_lead steps, so the
+    #   converged position (after α-fraction convergence) lands closer to
+    #   the actual target.  Compensates for known tracking lag.
+    #
+    # Per-joint lead (per_joint_lead_gains is (7,) array):
+    #   q_target_adj[j] = q_target[j] + K_lead_j * dq_lead[j]
+    #   Each joint gets its own gain based on its observed lag.
+    if dq_lead is not None:
+        dq_lead_arr = np.array(dq_lead, dtype=np.float32)
+        if per_joint_lead_gains is not None:
+            # Per-joint lead: each joint has its own K_lead
+            q_target_adj = np.array(q_target_7, dtype=np.float32) + np.array(per_joint_lead_gains, dtype=np.float32) * dq_lead_arr
+            dq_des = q_target_adj - q_cur
+        elif lead_compensation > 0:
+            q_target_adj = np.array(q_target_7, dtype=np.float32) + lead_compensation * dq_lead_arr
+            dq_des = q_target_adj - q_cur
+
     numerator = Kp * dq_des
     if dq_target is not None:
         numerator = numerator + np.array(dq_target, dtype=np.float32)
@@ -1035,6 +1086,50 @@ def compute_eef_delta_actions(ee_pos_arr, ee_quat_arr, gripper_cmds):
     return act
 
 
+def make_dummy_joint_position_action(action_dim):
+    action = np.zeros(int(action_dim), dtype=np.float32)
+    if action.size:
+        action[-1] = -1.0
+    return action
+
+
+def apply_initial_arm_joint_pose(env, joint_qpos):
+    """Overwrite only the arm joint qpos in the current sim state."""
+    base_env = get_base_env(env)
+    sim = base_env.sim
+    model = sim.model
+    data = sim.data
+    if hasattr(model, "_model"):
+        model = model._model
+    if hasattr(data, "_data"):
+        data = data._data
+
+    joint_names = [f"robot0_joint{i}" for i in range(1, 8)]
+    for index, joint_name in enumerate(joint_names):
+        if hasattr(model, "get_joint_qpos_addr"):
+            qpos_addr = model.get_joint_qpos_addr(joint_name)
+            if isinstance(qpos_addr, tuple):
+                qpos_addr = qpos_addr[0]
+        else:
+            joint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+            qpos_addr = model.jnt_qposadr[joint_id]
+        data.qpos[int(qpos_addr)] = float(joint_qpos[index])
+
+    data.qvel[:] = 0.0
+    sim.forward()
+
+
+def refresh_env_observation(env):
+    """Refresh observations after direct simulator state edits."""
+    if hasattr(env, "get_observation"):
+        return env.get_observation()
+    if hasattr(env, "_get_observations"):
+        return env._get_observations()
+    if hasattr(env, "env") and hasattr(env.env, "_get_observations"):
+        return env.env._get_observations()
+    raise AttributeError(f"Environment {type(env)} does not expose an observation refresh method")
+
+
 #####################################################################################################################
 def main():
     ap = argparse.ArgumentParser()
@@ -1045,6 +1140,14 @@ def main():
     ap.add_argument("--render", action="store_true")
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--control_freq", type=int, default=20)
+    ap.add_argument("--video_fps", type=int, default=20,
+                    help="FPS for saved video file (default: 20, matching demo_hz). "
+                         "Independent of --speed which only controls interactive playback.")
+    ap.add_argument(
+           "--video_size", type=int, default=512,
+           help="Optional square output size for saved MP4s. Default: 512, which upsamples "
+               "256x256 frontview observations for easier inspection."
+    )
     ap.add_argument(
         "--out_video", type=str,
         default="replay_joint",
@@ -1077,6 +1180,17 @@ def main():
              "Defaults to dirname of --humanized_npz (or --out_video)."
     )
     ap.add_argument(
+        "--sim_npz_path",
+        type=str,
+        default=None,
+        help="Optional explicit path for the saved replay NPZ. Defaults to <out_success_dir>/humanized_sim.npz."
+    )
+    ap.add_argument(
+        "--no_save_sim_npz",
+        action="store_true",
+        help="Run replay normally but skip writing the replay NPZ file."
+    )
+    ap.add_argument(
         "--collect_obs",
         action="store_true",
         default=True,
@@ -1088,6 +1202,17 @@ def main():
         dest="collect_obs",
         action="store_false",
         help="Disable observation collection (faster replay for debug/eval only)."
+    )
+    ap.add_argument(
+        "--no_frontview_obs",
+        action="store_true",
+        help="When collecting observations, skip saving frontview_rgb while keeping agentview and eye_in_hand RGB."
+    )
+    ap.add_argument(
+        "--only_collect_obs",
+        action="store_true",
+        help="Collect and save only RGB observations (frontview_rgb, agentview_rgb, eye_in_hand_rgb) "
+             "without the other observation-derived arrays."
     )
     ap.add_argument(
         "--kp_overshoot",
@@ -1132,8 +1257,94 @@ def main():
              "dq_target = q_human[t+1] - q_human[t]. Anticipates target movement "
              "to reduce tracking lag. Only effective with --humanized_npz."
     )
+    ap.add_argument(
+        "--lead_compensation",
+        type=float,
+        default=0.0,
+        help="Lead compensation gain K_lead >= 0. Target is shifted forward by "
+             "K_lead * (q[t+1]-q[t]) to compensate for known tracking lag. "
+             "0 = disabled (default). Typical range: 0.5–2.0."
+    )
+    ap.add_argument(
+        "--per_joint_lead",
+        action="store_true",
+        default=False,
+        help="Enable per-joint lead compensation. Each joint gets its own K_lead "
+             "based on empirically measured tracking lag. Overrides --lead_compensation. "
+             "Gains (mean-normalized): J1=2.08, J2=0.74, J3=1.38, J4=0.61, J5=0.41, J6=1.38, J7=0.40"
+    )
+    ap.add_argument(
+        "--adaptive_kp",
+        action="store_true",
+        default=False,
+        help="Enable adaptive Kp: higher Kp during transit, lower during approach/manipulation. "
+             "Uses approach_blend from humanized.npz. Only effective with --humanized_npz."
+    )
+    ap.add_argument(
+        "--kp_transit",
+        type=float,
+        default=4.5,
+        help="Kp during transit phase (approach_blend=0). Default: 4.5."
+    )
+    ap.add_argument(
+        "--kp_approach",
+        type=float,
+        default=2.0,
+        help="Kp during approach/manipulation phase (approach_blend=1). Default: 2.0."
+    )
+    ap.add_argument(
+        "--init_humanized_pose",
+        action="store_true",
+        default=False,
+           help="After env.set_init_state() and the first settle phase, directly overwrite the arm "
+               "joint qpos with q_human[0] from humanized_npz, then settle again."
+    )
+    # ── Per-joint PD tuning ──
+    ap.add_argument(
+        "--per_joint_kp",
+        action="store_true",
+        default=False,
+        help="Enable per-joint inner kp/kd tuning. J6 (wrist_flex) gets overdamped "
+             "to reduce its +2.98° tracking overshoot. Other joints keep inner_kp."
+    )
+    ap.add_argument(
+        "--j6_kp", type=float, default=None,
+        help="Override inner_kp for J6 (wrist_flex). Default: 0.8 * inner_kp when --per_joint_kp."
+    )
+    ap.add_argument(
+        "--j6_kd_ratio", type=float, default=1.5,
+        help="Damping ratio for J6 wrist_flex (1.0=critical, 1.5=overdamped). Default: 1.5."
+    )
+    # ── Sub-step interpolation ──
+    ap.add_argument(
+        "--substep_interp",
+        type=int, default=0,
+        help="Number of interpolation sub-steps per demo frame. 0=disabled (default). "
+             "5=send 5 linearly-interpolated targets per frame (100Hz effective). "
+             "Requires env to be created with matching control_freq."
+    )
+    ap.add_argument(
+        "--settle_steps",
+        type=int,
+        default=10,
+        help="Number of dummy JOINT_POSITION steps to settle the environment after set_init_state. "
+             "These steps are not recorded in the saved trajectory. Use 0 to disable."
+    )
+    ap.add_argument(
+        "--settle_steps_after_humanized_pose",
+        type=int,
+        default=10,
+        help="Number of dummy JOINT_POSITION steps after directly applying the humanized arm pose. "
+             "Defaults to --settle_steps when omitted."
+    )
     args = ap.parse_args()        
+
+    if args.settle_steps_after_humanized_pose is None:
+        args.settle_steps_after_humanized_pose = args.settle_steps
     
+    collect_full_obs = args.collect_obs and not args.only_collect_obs
+    collect_any_obs = args.collect_obs or args.only_collect_obs
+
     env = None
     f = None
 
@@ -1141,13 +1352,25 @@ def main():
     # Resolve which views to save
     save_views = set(args.save_views) if (args.save_views and not args.no_save_views) else set()
 
-    def write_frame(env):
-        nonlocal frame_idx, front_view_dir
+    def get_frontview_frame(obs):
+        if obs is None or "frontview_image" not in obs:
+            raise KeyError("frontview_image is missing from observations")
+        return obs["frontview_image"][::-1, ::-1].copy()
 
-        # 用 MuJoCo offscreen 拿圖（最穩）
-        rgb = env.sim.render(width=W, height=H, camera_name="frontview")  # RGB uint8
-        rgb = cv2.flip(rgb, 0)
+    def write_frame(env, obs):
+        nonlocal frame_idx, front_view_dir, video, video_frame_size
+
+        # Prefer the environment observation so the saved MP4 matches collected frontview obs.
+        rgb = get_frontview_frame(obs)
+        if args.video_size is not None:
+            rgb = cv2.resize(rgb, (args.video_size, args.video_size), interpolation=cv2.INTER_LINEAR)
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+        if video is None:
+            video_frame_size = (bgr.shape[1], bgr.shape[0])
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            video = cv2.VideoWriter(video_path, fourcc, args.video_fps, video_frame_size)
+            print(f"[Info] Video writer opened at {video_frame_size[0]}x{video_frame_size[1]}")
 
         # 寫入影片
         video.write(bgr)
@@ -1195,8 +1418,17 @@ def main():
 
             print("[Info] Using humanized joint_states for replay:", joint_states.shape)
 
+            # Load approach_blend for adaptive Kp
+            if args.adaptive_kp and "approach_blend" in data:
+                approach_blend = data["approach_blend"].astype(np.float32)
+                print(f"[Info] Adaptive Kp enabled: Kp_transit={args.kp_transit}, Kp_approach={args.kp_approach}")
+                print(f"[Info] approach_blend range: [{approach_blend.min():.3f}, {approach_blend.max():.3f}]")
+            else:
+                approach_blend = None
+
         else:
             print("[Info] Using original demo joint_states for replay")
+            approach_blend = None
 
 
         dq_max_demo = estimate_dq_scale_from_demo(joint_states, actions)
@@ -1232,10 +1464,9 @@ def main():
             video_path = args.out_video
         else:
             video_path = f"{args.out_video}.mp4"
-        fps = int(args.control_freq * args.speed)
-        W, H = 640, 480
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        video = cv2.VideoWriter(video_path, fourcc, fps, (W, H))
+        W = H = args.video_size if args.video_size is not None else 256
+        video = None
+        video_frame_size = None
 
 
         # --------------------------------------------------
@@ -1272,6 +1503,11 @@ def main():
         # 2) make env (onscreen vs offscreen)
         env_cls = ControlEnv if args.render else OffScreenRenderEnv
 
+        # Sub-step interpolation: run N env.step() per demo frame at higher control_freq
+        # so that total sim time per demo frame stays at 1/20s.
+        n_sub = max(1, args.substep_interp)
+        effective_control_freq = args.control_freq * n_sub
+
         env_kwargs = dict(
             bddl_file_name=bddl_path,
             robots=["Panda"],
@@ -1279,18 +1515,24 @@ def main():
             # controller_configs=ctrl_cfg,         # ★ can't pass here — env_wrapper creates its own
             gripper_types="default",
             has_renderer=args.render,
-            has_offscreen_renderer=(not args.render) or args.collect_obs,
+            has_offscreen_renderer=(not args.render) or collect_any_obs,
             render_camera="frontview",
-            control_freq=args.control_freq,
-            horizon=1000,
+            control_freq=effective_control_freq,
+            horizon=1000 * n_sub,
             ignore_done=True,
             hard_reset=True,
-            use_camera_obs=args.collect_obs,
+            use_camera_obs=True,
+            camera_heights=256,
+            camera_widths=256,
+            camera_names=["agentview", "robot0_eye_in_hand", "frontview"],
         )
-        if args.collect_obs:
-            env_kwargs["camera_heights"] = 256
-            env_kwargs["camera_widths"] = 256
-            print("[Info] --collect_obs: enabled 256x256 camera obs for full observation collection")
+        if collect_any_obs:
+            if collect_full_obs:
+                print("[Info] --collect_obs: enabled 256x256 camera obs for full observation collection")
+            else:
+                print("[Info] --only_collect_obs: enabled 256x256 camera obs for RGB-only collection")
+        else:
+            print("[Info] camera obs enabled for video capture (agentview / eye_in_hand / frontview)")
         env = env_cls(**env_kwargs)
 
         print("[Debug] has env.action_space =", hasattr(env, "action_space"))
@@ -1310,7 +1552,7 @@ def main():
         # dump_render_handles(env)
         
         # 4) reset once
-        _ = env.reset()
+        current_obs = env.reset()
 
         # shrink on-screen viewer window
         if args.render:
@@ -1320,7 +1562,6 @@ def main():
         if states is not None:
             init_state = states[0]
             print(f"[Info] set init_state from demo states[0], dim={init_state.shape}")
-            env.set_init_state(init_state)
         else:
             print("[Warn] demo has no states; will replay from env.reset() initial state.")
 
@@ -1354,10 +1595,23 @@ def main():
         #   kp=120:          orig 10/10, hum 4/7, total joint err halved
         #   kp≥130:          regression begins
         # Critically damped: kd = 2*sqrt(kp)
-        ctrl.kp = np.ones(7) * args.inner_kp
-        inner_kd = args.inner_kd if args.inner_kd is not None else 2.0 * np.sqrt(args.inner_kp)
-        ctrl.kd = np.ones(7) * inner_kd
-        print(f"[Info] Inner PD: kp={args.inner_kp}, kd={inner_kd:.2f}")
+        inner_kd_default = args.inner_kd if args.inner_kd is not None else 2.0 * np.sqrt(args.inner_kp)
+        if args.per_joint_kp:
+            # Per-joint PD tuning: J6 (index 5) gets overdamped
+            j6_kp = args.j6_kp if args.j6_kp is not None else 0.8 * args.inner_kp
+            j6_kd = 2.0 * np.sqrt(j6_kp) * args.j6_kd_ratio
+            per_kp = np.ones(7) * args.inner_kp
+            per_kd = np.ones(7) * inner_kd_default
+            per_kp[5] = j6_kp   # J6 = index 5
+            per_kd[5] = j6_kd
+            ctrl.kp = per_kp
+            ctrl.kd = per_kd
+            print(f"[Info] Per-joint PD: default kp={args.inner_kp}, kd={inner_kd_default:.2f}")
+            print(f"[Info]   J6 override: kp={j6_kp:.1f}, kd={j6_kd:.2f} (ratio={args.j6_kd_ratio})")
+        else:
+            ctrl.kp = np.ones(7) * args.inner_kp
+            ctrl.kd = np.ones(7) * inner_kd_default
+            print(f"[Info] Inner PD: kp={args.inner_kp}, kd={inner_kd_default:.2f}")
         
         # print("base_env =", type(base_env))
         # print("base_env.control_freq =", getattr(base_env, "control_freq", None))
@@ -1380,11 +1634,32 @@ def main():
         print("[Info] arm_qpos_idx =", arm_qpos_idx)
         print("[Info] grip_qpos_idx =", grip_qpos_idx)
         
-        dt = 1.0 / float(args.control_freq)
+        dt = 1.0 / float(args.control_freq)  # demo-frame dt (not substep dt)
         sleep_dt = dt / max(args.speed, 1e-6)
 
+        pending_initial_joint_pose = None
+        if args.init_humanized_pose and args.humanized_npz is not None:
+            pending_initial_joint_pose = joint_states[0].astype(np.float64)
+
         if states is not None:
-            env.set_init_state(states[0])
+            init_st = states[0].copy()
+            current_obs = env.set_init_state(init_st)
+
+        if args.settle_steps > 0:
+            dummy_action = make_dummy_joint_position_action(low.shape[0])
+            print(f"[Info] Running {args.settle_steps} settle steps (not recorded)")
+            for _ in range(args.settle_steps):
+                current_obs, _, _, _ = env.step(dummy_action)
+
+        if pending_initial_joint_pose is not None:
+            apply_initial_arm_joint_pose(env, pending_initial_joint_pose)
+            current_obs = refresh_env_observation(env)
+            print("[Info] init_humanized_pose: directly applied q_human[0] after initial settle")
+            if args.settle_steps_after_humanized_pose > 0:
+                dummy_action = make_dummy_joint_position_action(low.shape[0])
+                print(f"[Info] Running {args.settle_steps_after_humanized_pose} settle steps after humanized pose (not recorded)")
+                for _ in range(args.settle_steps_after_humanized_pose):
+                    current_obs, _, _, _ = env.step(dummy_action)
 
         raw_model, raw_data, mj_forward, qpos = unwrap_mj(sim)
         print("[Debug] sim =", type(sim), "id(sim)=", id(sim))
@@ -1393,7 +1668,7 @@ def main():
         T = joint_states.shape[0]
 
         demo_hz = 20
-        sub = int(args.control_freq / demo_hz)
+        sub = int(args.control_freq / demo_hz)  # base sub-steps (without interp)
         assert sub >= 1 and args.control_freq % demo_hz == 0
 
         step_id = 0  # 真正 step 的序號（會是 (T-1)*sub
@@ -1406,16 +1681,21 @@ def main():
         joint_states_sim = []  # will become (T, 7)
         gripper_states_sim = []  # will become (T, 2) or (T, 1) depending on gripper
 
+        # RGB observations can be collected either with full obs or RGB-only mode.
+        if collect_any_obs:
+            collected_frontview = []
+            collected_agentview = []
+            collected_eye_in_hand = []
+
         # --collect_obs: full observation collection for HDF5 conversion
-        if args.collect_obs:
+        if collect_full_obs:
             collected_ee_pos = []
             collected_ee_quat = []
             collected_joint_states_obs = []
             collected_gripper_qpos = []
-            collected_agentview = []
-            collected_eye_in_hand = []
             collected_sim_states = []
             collected_robot_states = []
+            collected_joint_target_actions = []
 
         # 需要一個 EE site 名稱（下面第 3 節教你怎麼找）
         EE_SITE = "gripper0_grip_site"
@@ -1435,11 +1715,38 @@ def main():
         else:
             _ff_vel = None
 
+        # Precompute lead compensation dq (needed even when FF is off)
+        if (args.lead_compensation > 0 or args.per_joint_lead) and args.humanized_npz is not None:
+            _lead_dq = np.diff(joint_states, axis=0)  # (T-1, 7)
+            _lead_dq = np.vstack([_lead_dq, np.zeros((1, 7), dtype=np.float32)])
+            if args.per_joint_lead:
+                print(f"[Info] Per-joint lead enabled")
+            else:
+                print(f"[Info] Lead compensation enabled: K_lead={args.lead_compensation}")
+        else:
+            _lead_dq = None
+
+        # Per-joint lead gains: empirically measured from baseline tracking lag
+        # Normalized so mean=1.0 (matching global lead=1.0 baseline behavior)
+        # J1(shoulder)=2.08× more lag, J7(flange)=0.40× less lag
+        if args.per_joint_lead:
+            _per_joint_lead_gains = np.array([2.0804, 0.7413, 1.3829, 0.6079, 0.4114, 1.3758, 0.4002], dtype=np.float32)
+            print(f"[Info] Per-joint lead gains: {_per_joint_lead_gains}")
+        else:
+            _per_joint_lead_gains = None
+
+        # ── Sub-step interpolation info ──
+        if n_sub > 1:
+            print(f"[Info] Sub-step interpolation: {n_sub} sub-actions per demo frame "
+                  f"(control_freq={effective_control_freq} Hz, "
+                  f"{500 // effective_control_freq} physics substeps per ctrl step)")
+
         for t in range(T):
             
             # === target ===
             # q_live=[+0.8102,-8.6784,-0.4595,-140.2375,-1.5459,+127.9635,+45.3430] 
             q_target = joint_states[t].astype(np.float32)
+            q_next = joint_states[min(t + 1, T - 1)].astype(np.float32)
             # q_target = [90,0,0,-140.2375, 90, 180,+45.3430]
             # q_target = [_deg2rad(v) for v in q_target]
 
@@ -1448,54 +1755,48 @@ def main():
                 g_cmd_demo = gripper_commands_human[t]
             else:
                 g_cmd_demo = actions[t][6]   # +1 / -1
+            g_cmd_scalar = float(np.asarray(g_cmd_demo, dtype=np.float32).reshape(-1)[0])
 
-            # Feedforward: pass target velocity to controller
-            ff_t = _ff_vel[t] if _ff_vel is not None else None
+            obs = current_obs
 
-            action = joints_target_to_action(
-                sim=sim,
-                base_env=base_env,
-                raw_data=raw_data,
-                arm_qpos_idx=arm_qpos_idx,
-                q_target_7=q_target,
-                dq_max_demo=dq_max_demo,
-                g_cmd=g_cmd_demo,
-                action_dim=low.shape[0],
-                Kp=args.kp_overshoot,
-                dq_target=ff_t,
-            )
+            # Record the current pre-action simulator state so timestep 0 matches the true initial state.
+            q_live_pre = raw_data.qpos[np.array(arm_qpos_idx, dtype=np.int32)].astype(np.float32)
+            joint_states_sim.append(q_live_pre.copy())
 
-            obs, rew, done, info = env.step(action)
+            g_live_pre = env.sim.data.qpos[grip_qpos_idx]
+            try:
+                gripper_states_sim.append(np.array(g_live_pre, dtype=np.float32).copy())
+            except Exception:
+                g_live_pre_width = float(gripper_qpos_to_width(g_live_pre))
+                gripper_states_sim.append(np.array([g_live_pre_width], dtype=np.float32))
 
-            # ── Task success check (latched) ──
-            if done and not task_success:
-                task_success = True
-                task_success_step = t
-                print(f"[Success] Task completed at timestep {t}/{T}")
+            if collect_any_obs:
+                if not args.no_frontview_obs:
+                    fv_rgb = get_frontview_frame(obs)
+                    collected_frontview.append(fv_rgb.copy())
+                collected_agentview.append(obs["agentview_image"].copy())
+                collected_eye_in_hand.append(obs["robot0_eye_in_hand_image"].copy())
 
-            # === live ===
-            q_live = raw_data.qpos[np.array(arm_qpos_idx, dtype=np.int32)].astype(np.float32)
-
-            # record simulated joint states
-            joint_states_sim.append(q_live.copy())
-
-            # --collect_obs: record full observations from obs dict
-            if args.collect_obs:
+            if collect_full_obs:
                 eef_pos = obs["robot0_eef_pos"].copy().astype(np.float32)
                 eef_quat = obs["robot0_eef_quat"].copy().astype(np.float32)
+                grip_qpos_obs = obs.get("robot0_gripper_qpos", np.zeros(2, dtype=np.float32))
                 collected_ee_pos.append(eef_pos)
                 collected_ee_quat.append(eef_quat)
                 collected_joint_states_obs.append(obs["robot0_joint_pos"].copy().astype(np.float32))
-                grip_qpos_obs = obs.get("robot0_gripper_qpos", np.zeros(2, dtype=np.float32))
                 collected_gripper_qpos.append(grip_qpos_obs.copy().astype(np.float32))
                 collected_robot_states.append(
                     np.concatenate([grip_qpos_obs, eef_pos, eef_quat]).astype(np.float32)
                 )
-                collected_agentview.append(obs["agentview_image"].copy())
-                collected_eye_in_hand.append(obs["robot0_eye_in_hand_image"].copy())
                 collected_sim_states.append(env.sim.get_state().flatten().astype(np.float32))
+                collected_joint_target_actions.append(
+                    np.hstack([q_target, np.array([g_cmd_scalar], dtype=np.float32)]).astype(np.float32)
+                )
 
-                # Save agentview and eye_in_hand frames as PNG files
+                # Save requested view frames as PNG files using the pre-action frame.
+                if front_view_dir is not None:
+                    fv_bgr = cv2.cvtColor(fv_rgb, cv2.COLOR_RGB2BGR)
+                    cv2.imwrite(os.path.join(front_view_dir, f"frame_{t:06d}.png"), fv_bgr)
                 if agentview_dir is not None:
                     av_rgb = obs["agentview_image"]
                     av_bgr = cv2.cvtColor(av_rgb, cv2.COLOR_RGB2BGR)
@@ -1504,6 +1805,64 @@ def main():
                     eih_rgb = obs["robot0_eye_in_hand_image"]
                     eih_bgr = cv2.cvtColor(eih_rgb, cv2.COLOR_RGB2BGR)
                     cv2.imwrite(os.path.join(eye_in_hand_dir, f"frame_{t:06d}.png"), eih_bgr)
+
+            write_frame(env, obs)
+
+            # Feedforward: pass target velocity to controller
+            ff_t = _ff_vel[t] if _ff_vel is not None else None
+
+            # Lead compensation: pass dq for current step
+            lead_dq_t = _lead_dq[t] if _lead_dq is not None else None
+
+            # Adaptive Kp: interpolate between transit and approach gains
+            if args.adaptive_kp and approach_blend is not None:
+                blend_t = float(approach_blend[t])
+                kp_t = args.kp_transit * (1.0 - blend_t) + args.kp_approach * blend_t
+            else:
+                kp_t = args.kp_overshoot
+
+            # Sub-step interpolation loop
+            for s_idx in range(n_sub):
+                if n_sub > 1:
+                    # Linearly interpolate target between q_target and q_next
+                    alpha = (s_idx + 1.0) / n_sub
+                    q_sub = q_target * (1.0 - alpha) + q_next * alpha
+                    # Scale feedforward for sub-step
+                    ff_sub = ff_t / n_sub if ff_t is not None else None
+                    lead_sub = lead_dq_t / n_sub if lead_dq_t is not None else None
+                else:
+                    q_sub = q_target
+                    ff_sub = ff_t
+                    lead_sub = lead_dq_t
+
+                action = joints_target_to_action(
+                    sim=sim,
+                    base_env=base_env,
+                    raw_data=raw_data,
+                    arm_qpos_idx=arm_qpos_idx,
+                    q_target_7=q_sub,
+                    dq_max_demo=dq_max_demo,
+                    g_cmd=g_cmd_demo,
+                    action_dim=low.shape[0],
+                    Kp=kp_t,
+                    dq_target=ff_sub,
+                    lead_compensation=args.lead_compensation,
+                    dq_lead=lead_sub,
+                    per_joint_lead_gains=_per_joint_lead_gains,
+                )
+
+                obs, rew, done, info = env.step(action)
+
+                # ── Task success check within sub-steps (latched) ──
+                if done and not task_success:
+                    task_success = True
+                    task_success_step = t
+                    print(f"[Success] Task completed at timestep {t}/{T} (sub-step {s_idx})")
+
+            current_obs = obs
+
+            # === live ===
+            q_live = raw_data.qpos[np.array(arm_qpos_idx, dtype=np.int32)].astype(np.float32)
 
             # === demo reference ===
             q_demo_obs = joint_states[t].astype(np.float32)
@@ -1553,10 +1912,10 @@ def main():
             g_cmd_sent = action[7]
 
             g_demo = gripper_states[t]               # (L, R)
-            g_demo_width = float(g_demo[0] - g_demo[1])
+            g_demo_width = float(gripper_qpos_to_width(g_demo))
 
             g_live = env.sim.data.qpos[grip_qpos_idx]
-            g_live_width = float(g_live[0] - g_live[1])
+            g_live_width = float(gripper_qpos_to_width(g_live))
 
             # record simulated gripper state
             try:
@@ -1612,7 +1971,6 @@ def main():
                     break
             else:
                 time.sleep(sleep_dt)
-            write_frame(env) 
 
         # for t in range(T - 1):
         #     q0 = joint_states[t].astype(np.float32)
@@ -1788,12 +2146,15 @@ def main():
         success_path = os.path.join(success_dir, f"success_demo_{args.demo_idx}.txt")
         try:
             os.makedirs(os.path.dirname(success_path) or ".", exist_ok=True)
+            existing_orig_lines = _read_existing_original_replay_lines(success_path)
             with open(success_path, "w") as sf:
                 sf.write(f"demo_idx={args.demo_idx}\n")
                 sf.write(f"task_success={task_success}\n")
                 sf.write(f"task_success_step={task_success_step}\n")
                 sf.write(f"total_steps={T}\n")
                 sf.write(f"humanized={'yes' if args.humanized_npz else 'no'}\n")
+                for line in existing_orig_lines:
+                    sf.write(line)
             print(f"[OK] {success_path}")
         except Exception as e:
             print(f"[WARN] Could not write success file: {e}")
@@ -1802,92 +2163,119 @@ def main():
         # Save simulated joint/gripper traces to humanized_sim.npz
         # --------------------------------------------------
         try:
-            if args.out_success_dir:
-                sim_dir = args.out_success_dir
-            elif args.humanized_npz:
-                sim_dir = os.path.dirname(args.humanized_npz)
+            if args.no_save_sim_npz:
+                print("[Info] --no_save_sim_npz: skipping replay NPZ save")
             else:
-                sim_dir = os.path.dirname(args.out_video) if args.out_video else "."
-
-            sim_npz_path = os.path.join(sim_dir, "humanized_sim.npz")
-            joint_states_sim_arr = np.array(joint_states_sim, dtype=np.float32)
-            gripper_states_sim_arr = np.array(gripper_states_sim, dtype=np.float32)
-
-            save_dict = dict(
-                task_name=task_name,
-                demo_idx=args.demo_idx,
-                joint_states_demo=joint_states_demo,   # full (T,7) demo trajectory
-                joint_states_sim=joint_states_sim_arr,
-                gripper_states_sim=gripper_states_sim_arr,
-                task_success=task_success,
-                task_success_step=task_success_step if task_success_step is not None else -1,
-            )
-            # Also save the humanized reference if available
-            if args.humanized_npz is not None:
-                npz_data = np.load(args.humanized_npz)
-                if "joint_states_human" in npz_data:
-                    save_dict["joint_states_human"] = npz_data["joint_states_human"]
-                if "gripper_commands_human" in npz_data:
-                    save_dict["gripper_commands_human"] = npz_data["gripper_commands_human"]
-
-            # --collect_obs: add full observation data and absolute joint position actions (8D)
-            if args.collect_obs:
-                ee_pos_arr = np.stack(collected_ee_pos)      # (T, 3)
-                ee_quat_arr = np.stack(collected_ee_quat)    # (T, 4)
-                joint_states_obs_arr = np.stack(collected_joint_states_obs)  # (T, 7)
-
-                # Compute EEF delta actions (kept for reference / alternative training)
-                if args.humanized_npz is not None:
-                    gcmds = gripper_commands_human.flatten().astype(np.float32)
+                if args.out_success_dir:
+                    sim_dir = args.out_success_dir
+                elif args.humanized_npz:
+                    sim_dir = os.path.dirname(args.humanized_npz)
                 else:
-                    gcmds = actions[:, 6].astype(np.float32)
-                eef_delta_actions = compute_eef_delta_actions(ee_pos_arr, ee_quat_arr, gcmds)
+                    sim_dir = os.path.dirname(args.out_video) if args.out_video else "."
 
-                # === Primary actions: absolute joint positions + gripper (8D) ===
-                # Gripper: keep raw -1 (open) / +1 (close) convention
-                # This matches what LIBERO's JOINT_POSITION controller expects directly.
-                # All 8 dims go through BOUNDS_Q99 normalization in training.
-                # At inference: denormalize → get back raw values → send to controller.
-                joint_pos_actions = np.hstack([
-                    joint_states_obs_arr,           # (T, 7) absolute joint positions
-                    gcmds.reshape(-1, 1),           # (T, 1) gripper: -1=open, +1=close
-                ]).astype(np.float32)               # (T, 8)
+                sim_npz_path = args.sim_npz_path or os.path.join(sim_dir, "humanized_sim.npz")
+                joint_states_sim_arr = np.array(joint_states_sim, dtype=np.float32)
+                gripper_states_sim_arr = np.array(gripper_states_sim, dtype=np.float32)
 
-                # ee_states: (T, 6) = [pos, axisangle(quat)]
-                ee_axisangle = np.array([TU.quat2axisangle(q) for q in ee_quat_arr], dtype=np.float32)
-                ee_states_arr = np.hstack([ee_pos_arr, ee_axisangle]).astype(np.float32)
+                save_dict = dict(
+                    task_name=task_name,
+                    demo_idx=args.demo_idx,
+                    joint_states_sim=joint_states_sim_arr,
+                    gripper_states_sim=gripper_states_sim_arr,
+                    task_success=task_success,
+                    task_success_step=task_success_step if task_success_step is not None else -1,
+                )
+                # Also save the humanized reference if available
+                if args.humanized_npz is not None:
+                    npz_data = np.load(args.humanized_npz)
+                    if "joint_states_human" in npz_data:
+                        save_dict["joint_states_human"] = npz_data["joint_states_human"]
+                    if "gripper_commands_human" in npz_data:
+                        save_dict["gripper_commands_human"] = npz_data["gripper_commands_human"]
+                else:
+                    save_dict["joint_states_original"] = joint_states_demo.astype(np.float32)
+                    if actions is not None:
+                        save_dict["gripper_commands_original"] = actions[:, 6].astype(np.float32)
 
-                # Gripper width (1D): mean of two finger qpos
-                gripper_qpos_arr = np.stack(collected_gripper_qpos)  # (T, 2)
-                gripper_width = np.mean(gripper_qpos_arr, axis=1, keepdims=True).astype(np.float32)  # (T, 1)
+                # --collect_obs: add full observation data and absolute joint position actions (8D)
+                if collect_full_obs:
+                    ee_pos_arr = np.stack(collected_ee_pos)      # (T, 3)
+                    ee_quat_arr = np.stack(collected_ee_quat)    # (T, 4)
+                    joint_states_obs_arr = np.stack(collected_joint_states_obs)  # (T, 7)
+                    joint_target_actions_arr = np.stack(collected_joint_target_actions).astype(np.float32)  # (T, 8)
 
-                # Proprioceptive state: [joint_pos(7), gripper_width(1)] = 8D
-                # This matches PROPRIO_DIM=8 for joint position control
-                proprio_state = np.hstack([
-                    joint_states_obs_arr,  # (T, 7)
-                    gripper_width,         # (T, 1)
-                ]).astype(np.float32)      # (T, 8)
+                    # Compute EEF delta actions (kept for reference / alternative training)
+                    gcmds = joint_target_actions_arr[:, 7].astype(np.float32)
+                    eef_delta_actions = compute_eef_delta_actions(ee_pos_arr, ee_quat_arr, gcmds)
 
-                save_dict["ee_pos"] = ee_pos_arr
-                save_dict["ee_quat"] = ee_quat_arr
-                save_dict["ee_states"] = ee_states_arr
-                save_dict["joint_states_obs"] = joint_states_obs_arr
-                save_dict["gripper_qpos"] = gripper_qpos_arr
-                save_dict["robot_states"] = np.stack(collected_robot_states)
-                save_dict["actions"] = joint_pos_actions           # (T, 8) absolute joint pos + gripper
-                save_dict["actions_eef_delta"] = eef_delta_actions # (T, 7) kept for reference
-                save_dict["proprio_state"] = proprio_state         # (T, 8) [joint_pos, gripper_width]
-                save_dict["agentview_rgb"] = np.stack(collected_agentview)
-                save_dict["eye_in_hand_rgb"] = np.stack(collected_eye_in_hand)
-                save_dict["sim_states"] = np.stack(collected_sim_states)
-                save_dict["gripper_commands"] = gcmds
-                print(f"[Info] --collect_obs: saving {len(collected_agentview)} frames of 256x256 images")
-                print(f"[Info]   actions shape: {joint_pos_actions.shape} (absolute joint pos + gripper)")
-                print(f"[Info]   proprio_state shape: {proprio_state.shape} (joint pos + gripper width)")
+                    # === Primary actions: absolute joint positions + gripper (8D) ===
+                    # Store the aligned pre-action target directly so downstream conversion
+                    # does not need to shift arm targets by one timestep.
+                    joint_pos_actions = joint_target_actions_arr
 
-            np.savez(sim_npz_path, **save_dict)
-            file_size_mb = os.path.getsize(sim_npz_path) / (1024 * 1024)
-            print(f"[OK] Saved simulated traces to {sim_npz_path} ({file_size_mb:.1f} MB)")
+                    # ee_states: (T, 6) = [pos, axisangle(quat)]
+                    ee_axisangle = np.array([TU.quat2axisangle(q) for q in ee_quat_arr], dtype=np.float32)
+                    ee_states_arr = np.hstack([ee_pos_arr, ee_axisangle]).astype(np.float32)
+
+                    # Gripper width (1D): left finger qpos minus right finger qpos.
+                    # The finger joints are symmetric, so mean(qpos) collapses near zero.
+                    gripper_qpos_arr = np.stack(collected_gripper_qpos)  # (T, 2)
+                    gripper_width = gripper_qpos_to_width(gripper_qpos_arr).reshape(-1, 1)  # (T, 1)
+
+                    # Proprioceptive state: [joint_pos(7), gripper_width(1)] = 8D
+                    # This matches PROPRIO_DIM=8 for joint position control
+                    proprio_state = np.hstack([
+                        joint_states_obs_arr,  # (T, 7)
+                        gripper_width,         # (T, 1)
+                    ]).astype(np.float32)      # (T, 8)
+
+                    save_dict["ee_pos"] = ee_pos_arr
+                    save_dict["ee_quat"] = ee_quat_arr
+                    save_dict["ee_states"] = ee_states_arr
+                    save_dict["joint_states_obs"] = joint_states_obs_arr
+                    save_dict["gripper_qpos"] = gripper_qpos_arr
+                    save_dict["robot_states"] = np.stack(collected_robot_states)
+                    save_dict["actions"] = joint_pos_actions           # (T, 8) absolute joint pos + gripper
+                    save_dict["actions_joint_position_target"] = joint_pos_actions
+                    save_dict["actions_eef_delta"] = eef_delta_actions # (T, 7) kept for reference
+                    save_dict["proprio_state"] = proprio_state         # (T, 8) [joint_pos, gripper_width]
+                    save_dict["agentview_rgb"] = np.stack(collected_agentview)
+                    save_dict["eye_in_hand_rgb"] = np.stack(collected_eye_in_hand)
+                    if not args.no_frontview_obs:
+                        save_dict["frontview_rgb"] = np.stack(collected_frontview)
+                    save_dict["sim_states"] = np.stack(collected_sim_states)
+                    if args.no_frontview_obs:
+                        print(
+                            f"[Info] --collect_obs: saving {len(collected_agentview)} frames "
+                            "(agentview/eye_in_hand 256x256, frontview disabled)"
+                        )
+                    else:
+                        print(
+                            f"[Info] --collect_obs: saving {len(collected_agentview)} frames "
+                            "(frontview 640x480, agentview/eye_in_hand 256x256)"
+                        )
+                    print(f"[Info]   actions shape: {joint_pos_actions.shape} (absolute joint pos + gripper)")
+                    print(f"[Info]   proprio_state shape: {proprio_state.shape} (joint pos + gripper width)")
+                elif collect_any_obs:
+                    save_dict["agentview_rgb"] = np.stack(collected_agentview)
+                    save_dict["eye_in_hand_rgb"] = np.stack(collected_eye_in_hand)
+                    if not args.no_frontview_obs:
+                        save_dict["frontview_rgb"] = np.stack(collected_frontview)
+                    if args.no_frontview_obs:
+                        print(
+                            f"[Info] --only_collect_obs: saving {len(collected_agentview)} frames "
+                            "(agentview/eye_in_hand 256x256, frontview disabled)"
+                        )
+                    else:
+                        print(
+                            f"[Info] --only_collect_obs: saving {len(collected_agentview)} frames "
+                            "(frontview 640x480, agentview/eye_in_hand 256x256)"
+                        )
+
+                os.makedirs(os.path.dirname(sim_npz_path) or ".", exist_ok=True)
+                np.savez(sim_npz_path, **save_dict)
+                file_size_mb = os.path.getsize(sim_npz_path) / (1024 * 1024)
+                print(f"[OK] Saved simulated traces to {sim_npz_path} ({file_size_mb:.1f} MB)")
         except Exception as e:
             print(f"[WARN] Could not save simulated traces: {e}")
         # print(sim.model.joint_names)
@@ -1898,6 +2286,11 @@ def main():
         try:
             if env is not None:
                 env.close()
+        except Exception:
+            pass
+        try:
+            if video is not None:
+                video.release()
         except Exception:
             pass
         try:

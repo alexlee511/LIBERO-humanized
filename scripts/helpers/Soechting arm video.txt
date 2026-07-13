@@ -1,0 +1,43 @@
+Soechting arm video
+
+python A_soechting_arm_video.py \
+  --npz result/original_npz/libero_10/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo/original_demo/demo_32/original_sim.npz \
+  result/humanized_npz/libero_10_humanized_vbasep23/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo/humanized_demo/demo_32/humanized_sim.npz \
+        result/humanized_npz/libero_10_humanized_vbasep21/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo/humanized_demo/demo_32/humanized_sim.npz \
+        result/humanized_npz/libero_10_humanized_vbasep22/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo/humanized_demo/demo_32/humanized_sim.npz \
+        result/humanized_npz/libero_10_humanized/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_demo/humanized_demo/demo_32/humanized_sim.npz \
+  --panel_labels "Original" "Pure IK" "Liu-IK" "HRR-IK" "Humanized"\
+  --suite libero_10 \
+  --demo_idx 32 \
+  --mode fk_only \
+  --max_cols 5 \
+  --out_video result/compare_5way_KS6_d32.mp4
+  
+  
+# Old mode (unchanged — still works)
+python A_soechting_arm_video.py --npz a.npz b.npz --panel_labels Original Ours --suite libero_10
+
+# New find_demo mode: auto-find best demo, render 5 versions in parallel
+python A_soechting_arm_video.py --find_demo \
+    --success orig pure_ik liu_ik ours --fail hrr_ik \
+    --gap1 ours orig \
+    --out_dir my_comparison/
+
+# With no verification (skip retry logic)
+python A_soechting_arm_video.py --find_demo \
+    --success orig ours --gap1 ours orig --no_verify
+    
+python A_soechting_arm_video.py \
+  --find_demo \
+  --success orig liu_ik th_ik \
+  --gap1 th_ik orig \
+  --gap2 hrr_ik orig \
+  --gap3 hrr_ik liu_ik \
+  --gap4 orig pure_ik \
+  --versions orig pure_ik liu_ik hrr_ik th_ik \
+  --out_dir result/compare_all_orig_6way_0511
+
+
+
+
+

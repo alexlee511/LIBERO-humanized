@@ -1,172 +1,133 @@
-<div align="center">
-<img src="https://github.com/Lifelong-Robot-Learning/LIBERO/blob/master/images/libero_logo.png" width="360">
+# LIBERO with Humanized Demonstrations
 
+This project extends [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO) with a **humanization pipeline** that transforms successful LIBERO demonstrations into more human-like arm trajectories while preserving task success. Starting from the original teleoperated demonstrations, it re-solves the arm motion with a task-aware inverse-kinematics method (**TH-IK**), replays the result in simulation to verify the task still succeeds and to collect observations, and scores both task success and human-likeness. The output is a humanized joint-control dataset that is consumed downstream by `openvla-oft_human` to fine-tune and evaluate a joint-control VLA policy.
 
-<p align="center">
-<a href="https://github.com/Lifelong-Robot-Learning/LIBERO/actions">
-<img alt="Tests Passing" src="https://github.com/anuraghazra/github-readme-stats/workflows/Test/badge.svg" />
-</a>
-<a href="https://github.com/Lifelong-Robot-Learning/LIBERO/graphs/contributors">
-<img alt="GitHub Contributors" src="https://img.shields.io/github/contributors/Lifelong-Robot-Learning/LIBERO" />
-</a>
-<a href="https://github.com/Lifelong-Robot-Learning/LIBERO/issues">
-<img alt="Issues" src="https://img.shields.io/github/issues/Lifelong-Robot-Learning/LIBERO?color=0088ff" />
+## Overview
 
-## **Benchmarking Knowledge Transfer for Lifelong Robot Learning**
+- **Base project:** LIBERO (Benchmarking Knowledge Transfer for Lifelong Robot Learning)
+- **Key addition:** A humanization front-end that converts original LIBERO demos into human-like **absolute joint-position** trajectories (7 DOF + gripper) without sacrificing task validity
+- **Supported task suites:** LIBERO-10, LIBERO-90, LIBERO-Goal, LIBERO-Object, LIBERO-Spatial
+- **Core method — TH-IK:** a per-frame SLSQP solve that preserves TCP position exactly, bounds orientation error by a **task-phase-dependent tolerance** (large during free motion, near-zero near contact), and minimizes a human-likeness objective (Soechting elbow target, human joint-limit penalty, temporal continuity, posture prior)
+- **Baselines & ablations:** Pure-IK, Liu-IK, HRR-IK baselines, plus critical-signal / controller-tracking / SLSQP-vs-Jacobian ablations, all selectable from a single launcher
+- **Human-likeness metrics:** `HJL`, `MJE`, `SOAq`, `SOAx`, `EEA`, and a `UNIFIED` score
 
-Bo Liu, Yifeng Zhu, Chongkai Gao, Yihao Feng, Qiang Liu, Yuke Zhu, Peter Stone
+See [`HUMANIZATION_PIPELINE.md`](HUMANIZATION_PIPELINE.md) for the formal, single-source-of-truth description of the pipeline (a Traditional Chinese version is in [`HUMANIZATION_PIPELINE.zh-TW.md`](HUMANIZATION_PIPELINE.zh-TW.md)).
 
-[[Website]](https://libero-project.github.io)
-[[Paper]](https://arxiv.org/pdf/2306.03310.pdf)
-[[Docs]](https://lifelong-robot-learning.github.io/LIBERO/)
-______________________________________________________________________
-![pull_figure](https://github.com/Lifelong-Robot-Learning/LIBERO/blob/master/images//fig1.png)
-</div>
+## Repository Structure
 
-**LIBERO** is designed for studying knowledge transfer in multitask and lifelong robot learning problems. Successfully resolving these problems require both declarative knowledge about objects/spatial relationships and procedural knowledge about motion/behaviors. **LIBERO** provides:
-- a procedural generation pipeline that could in principle generate an infinite number of manipulation tasks.
-- 130 tasks grouped into four task suites: **LIBERO-Spatial**, **LIBERO-Object**, **LIBERO-Goal**, and **LIBERO-100**. The first three task suites have controlled distribution shifts, meaning that they require the transfer of a specific type of knowledge. In contrast, **LIBERO-100** consists of 100 manipulation tasks that require the transfer of entangled knowledge. **LIBERO-100** is further splitted into **LIBERO-90** for pretraining a policy and **LIBERO-10** for testing the agent's downstream lifelong learning performance.
-- five research topics.
-- three visuomotor policy network architectures.
-- three lifelong learning algorithms with the sequential finetuning and multitask learning baselines.
-
----
-
-
-# Contents
-
-- [Installation](#Installation)
-- [Datasets](#Dataset)
-- [Getting Started](#Getting-Started)
-  - [Task](#Task)
-  - [Training](#Training)
-  - [Evaluation](#Evaluation)
-- [Citation](#Citation)
-- [License](#License)
-
-
-# Installtion
-Please run the following commands in the given order to install the dependency for **LIBERO**.
 ```
+├── scripts/                          # Humanization pipeline (this project's contribution)
+│   ├── A_run_humanized_ik.sh         # Recommended launcher: --method {original,pure-ik,liu-ik,hrr-ik,th-ik,ablation}
+│   ├── A_humanized_libero_suite.py   # Suite orchestrator → per-suite drivers
+│   ├── A_humanized_libero_{10,90,goal,object,spatial,generic}.py  # Per-suite drivers
+│   ├── A_original_libero_suite.py    # Replays original demos (no humanization)
+│   ├── A_preprocess_human_demo_19.py # Critical-phase signal (approach_blend) — TH-IK front half
+│   ├── A_preprocess_human_demo_base.py # Simplified backbone for the baselines
+│   ├── A_elbow_projector_27.py       # Per-frame SLSQP IK solve — TH-IK back half
+│   ├── A_elbow_projector_{21,22,23,28}.py # Baseline / ablation projectors
+│   ├── A_libero_joint_replay.py      # Replays joint trajectories in LIBERO/robosuite, collects obs
+│   ├── A_human_likeness_evaluate.py  # Computes HJL / MJE / SOAq / SOAx / EEA / UNIFIED
+│   ├── A_compare_video.py            # Side-by-side original-vs-humanized videos
+│   ├── analysis/                     # Comparison / report / ablation-analysis tools (run manually)
+│   ├── helpers/                      # Retry / monitor / reporting utilities + parameter notes
+│   └── backup/                       # Superseded preprocessor/projector versions (kept for reproducibility)
+├── libero/                           # LIBERO benchmark package (tasks, envs, assets)
+├── benchmark_scripts/                # LIBERO dataset download / benchmarking scripts
+├── make humanized dataset command.md # Command + argument cheat-sheet for the launcher
+├── HUMANIZATION_PIPELINE.md          # Formal pipeline description (single source of truth)
+├── LIBERO_README.md                  # Original upstream LIBERO README
+├── requirements.txt                  # LIBERO dependencies
+└── setup.py                          # Installs the `libero` package
+```
+
+## System Requirements
+
+- **1 GPU** for LIBERO/robosuite simulation replay and observation collection.
+- The humanization solve itself (TH-IK / SLSQP) is CPU-bound and parallelizable — the launcher supports multiple workers via `--parallel`.
+
+## Installation
+
+Follow the upstream LIBERO setup (see [`LIBERO_README.md`](LIBERO_README.md)):
+
+```bash
 conda create -n libero python=3.8.13
 conda activate libero
-git clone https://github.com/Lifelong-Robot-Learning/LIBERO.git
-cd LIBERO
 pip install -r requirements.txt
-pip install torch==1.11.0+cu113 torchvision==0.12.0+cu113 torchaudio==0.11.0 --extra-index-url https://download.pytorch.org/whl/cu113
-```
-
-Then install the `libero` package:
-```
+pip install torch==1.11.0+cu113 torchvision==0.12.0+cu113 torchaudio==0.11.0 \
+    --extra-index-url https://download.pytorch.org/whl/cu113
 pip install -e .
 ```
 
-# Datasets
-We provide high-quality human teleoperation demonstrations for the four task suites in **LIBERO**. To download the demonstration dataset, run:
-```python
+Download the original LIBERO demonstrations (the input to the humanization pipeline):
+
+```bash
 python benchmark_scripts/download_libero_datasets.py
 ```
-By default, the dataset will be stored under the ```LIBERO``` folder and all four datasets will be downloaded. To download a specific dataset, use
-```python
-python benchmark_scripts/download_libero_datasets.py --datasets DATASET
-```
-where ```DATASET``` is chosen from `[libero_spatial, libero_object, libero_100, libero_goal`.
 
-**NEW!!!**
+## Quick Start
 
-Alternatively, you can download the dataset from HuggingFace by using:
-```python
-python benchmark_scripts/download_libero_datasets.py --use-huggingface
-```
+The recommended entry point is `A_run_humanized_ik.sh`, which auto-selects the correct `--preprocessor_version` / `--projector` (and ablation flags) from `--method`:
 
-This option can also be combined with the specific dataset selection:
-```python
-python benchmark_scripts/download_libero_datasets.py --datasets DATASET --use-huggingface
+```bash
+# TH-IK (ours), default settings
+bash scripts/A_run_humanized_ik.sh --method th-ik --suite libero_10
+
+# A baseline, with 20 parallel workers
+bash scripts/A_run_humanized_ik.sh --method pure-ik --suite libero_object -- --parallel 20
+
+# Original demos, replayed with no humanization
+bash scripts/A_run_humanized_ik.sh --method original --suite libero_10
 ```
 
-The datasets hosted on HuggingFace are available at [here](https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets).
+| `--method` | preprocessor | projector | notes |
+|---|---|---|---|
+| `original` | — | — | no humanization (`A_original_libero_suite.py`) |
+| `pure-ik`  | `base` | `23` | baseline: hard position+orientation IK, no humanization term |
+| `liu-ik`   | `base` | `21` | baseline: 1-DOF elbow-swivel search (Soechting regression) |
+| `hrr-ik`   | `base` | `22` | baseline: Jacobian null-space projected descent |
+| `th-ik`    | `19`   | `27` | **ours**: single joint SLSQP solve with dynamic orientation hardening |
+| `ablation` | `20`   | `27`/`28` | requires `--ablation {critical-signal,controller-tracking,slsqp}` |
 
+See [`make humanized dataset command.md`](make%20humanized%20dataset%20command.md) for the full command + argument cheat-sheet (ablations, pass-through flags, and direct invocation).
 
-# Getting Started
+## Data Pipeline
 
-For a detailed walk-through, please either refer to the documentation or the notebook examples provided under the `notebooks` folder. In the following, we provide example scripts for retrieving a task, training and evaluation.
-
-## Task
-
-The following is a minimal example of retrieving a specific task from a specific task suite.
-```python
-from libero.libero import benchmark
-from libero.libero.envs import OffScreenRenderEnv
-
-
-benchmark_dict = benchmark.get_benchmark_dict()
-task_suite_name = "libero_10" # can also choose libero_spatial, libero_object, etc.
-task_suite = benchmark_dict[task_suite_name]()
-
-# retrieve a specific task
-task_id = 0
-task = task_suite.get_task(task_id)
-task_name = task.name
-task_description = task.language
-task_bddl_file = os.path.join(get_libero_path("bddl_files"), task.problem_folder, task.bddl_file)
-print(f"[info] retrieving task {task_id} from suite {task_suite_name}, the " + \
-      f"language instruction is {task_description}, and the bddl file is {task_bddl_file}")
-
-# step over the environment
-env_args = {
-    "bddl_file_name": task_bddl_file,
-    "camera_heights": 128,
-    "camera_widths": 128
-}
-env = OffScreenRenderEnv(**env_args)
-env.seed(0)
-env.reset()
-init_states = task_suite.get_task_init_states(task_id) # for benchmarking purpose, we fix the a set of initial states
-init_state_id = 0
-env.set_init_state(init_states[init_state_id])
-
-dummy_action = [0.] * 7
-for step in range(10):
-    obs, reward, done, info = env.step(dummy_action)
-env.close()
 ```
-Currently, we only support sparse reward function (i.e., the agent receives `+1` when the task is finished). As sparse-reward RL is extremely hard to learn, currently we mainly focus on lifelong imitation learning.
-
-## Training
-To start a lifelong learning experiment, please choose:
-- `BENCHMARK` from `[LIBERO_SPATIAL, LIBERO_OBJECT, LIBERO_GOAL, LIBERO_90, LIBERO_10]`
-- `POLICY` from `[bc_rnn_policy, bc_transformer_policy, bc_vilt_policy]`
-- `ALGO` from `[base, er, ewc, packnet, multitask]`
-
-then run the following:
-
-```shell
-export CUDA_VISIBLE_DEVICES=GPU_ID && \
-export MUJOCO_EGL_DEVICE_ID=GPU_ID && \
-python libero/lifelong/main.py seed=SEED \
-                               benchmark_name=BENCHMARK \
-                               policy=POLICY \
-                               lifelong=ALGO
-```
-Please see the documentation for the details of reproducing the study results.
-
-## Evaluation
-
-By default the policies will be evaluated on the fly during training. If you have limited computing resource of GPUs, we offer an evaluation script for you to evaluate models separately.
-
-```shell
-python libero/lifelong/evaluate.py --benchmark BENCHMARK_NAME \
-                                   --task_id TASK_ID \ 
-                                   --algo ALGO_NAME \
-                                   --policy POLICY_NAME \
-                                   --seed SEED \
-                                   --ep EPOCH \
-                                   --load_task LOAD_TASK \
-                                   --device_id CUDA_ID
+original LIBERO demo
+    │
+    ▼
+TH-IK humanization        (preprocess_19 + projector_27)
+    │
+    ▼
+replay + collect_obs      (A_libero_joint_replay.py)
+    │
+    ▼
+evaluate success + human-likeness   (A_human_likeness_evaluate.py)
+    │
+    ▼
+humanized joint-control dataset  →  consumed by openvla-oft_human
 ```
 
-# Citation
-If you find **LIBERO** to be useful in your own research, please consider citing our paper:
+1. **Humanize** the arm trajectory of each successful demo with the chosen method.
+2. **Replay** the resulting joint trajectory in LIBERO/robosuite to confirm task success and render images/states.
+3. **Evaluate** task success and human-likeness (`HJL`, `MJE`, `SOAq`, `SOAx`, `EEA`, `UNIFIED`).
+4. The per-task `humanized.npz` / `humanized_sim.npz` outputs (joint trajectories, gripper commands, replay observations, scores) are the **input** to `openvla-oft_human`, which converts them to RLDS and fine-tunes/evaluates a joint-control OpenVLA-OFT policy.
+
+## Analysis
+
+After generation, the tools in [`scripts/analysis/`](scripts/analysis/) produce the comparison tables, ablation plots, and reports (e.g. `A_compare_human_likeness.py`, `A_critical_phase_comparison.py`, `A_controller_track_analyze.py`). See [`HUMANIZATION_PIPELINE.md`](HUMANIZATION_PIPELINE.md) §4–§6 for which script backs each study.
+
+## Relationship to `openvla-oft_human`
+
+This repository produces the **humanized demonstration dataset**. The companion project `openvla-oft_human` consumes it: it converts the `humanized.npz` outputs to RLDS and fine-tunes/evaluates a joint-control VLA policy. Output directories are named `result/humanized_npz/{suite}_humanized_{method}` (e.g. `libero_10_humanized_th-ik`), which is exactly the `[method]` naming that `openvla-oft_human`'s RLDS rebuild step expects.
+
+## Acknowledgments
+
+This project is built on top of [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO) by Liu et al. The human-likeness objective draws on Soechting's model of human arm posture.
+
+## Citation
+
+If you use this code, please cite the original LIBERO paper:
 
 ```bibtex
 @article{liu2023libero,
@@ -176,9 +137,3 @@ If you find **LIBERO** to be useful in your own research, please consider citing
   year={2023}
 }
 ```
-
-# License
-| Component        | License                                                                                                                             |
-|------------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| Codebase         | [MIT License](LICENSE)                                                                                                                      |
-| Datasets         | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/legalcode)                 |

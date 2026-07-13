@@ -1,3 +1,0 @@
-# Average Unified Human-likeness Score
-unified_score = 0.910804
-unified_noMJE = 0.834785

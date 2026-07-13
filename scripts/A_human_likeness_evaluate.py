@@ -34,8 +34,8 @@ from libero.libero.envs.env_wrapper import ControlEnv
 #  Constants
 # ═══════════════════════════════════════════════════════════════════
 
-L_UPPER = 0.316
-L_FORE  = 0.384
+L_UPPER = np.sqrt(0.316**2 + 0.0825**2)   # true S→E dist: sqrt(d3² + a4²) ≈ 0.3266
+L_FORE  = np.sqrt(0.384**2 + 0.0825**2)   # true E→W dist: sqrt(d5² + a6²) ≈ 0.3928
 L_TOTAL = L_UPPER + L_FORE
 
 HUMAN_LIMITS_DEG = [

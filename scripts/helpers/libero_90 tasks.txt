@@ -1,0 +1,90 @@
+  [ 1]   KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet_and_put_the_black_bowl_on_top_of_it
+  [ 2]   KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet
+  [ 3]   KITCHEN_SCENE10_put_the_black_bowl_in_the_top_drawer_of_the_cabinet
+  [ 4]   KITCHEN_SCENE10_put_the_butter_at_the_back_in_the_top_drawer_of_the_cabinet_and_close_it
+  [ 5]   KITCHEN_SCENE10_put_the_butter_at_the_front_in_the_top_drawer_of_the_cabinet_and_close_it
+  [ 6]   KITCHEN_SCENE10_put_the_chocolate_pudding_in_the_top_drawer_of_the_cabinet_and_close_it
+  [ 7]   KITCHEN_SCENE1_open_the_bottom_drawer_of_the_cabinet
+  [ 8]   KITCHEN_SCENE1_open_the_top_drawer_of_the_cabinet_and_put_the_bowl_in_it
+  [ 9]   KITCHEN_SCENE1_open_the_top_drawer_of_the_cabinet
+  [10]   KITCHEN_SCENE1_put_the_black_bowl_on_the_plate
+  [11]   KITCHEN_SCENE1_put_the_black_bowl_on_top_of_the_cabinet
+  [12]   KITCHEN_SCENE2_open_the_top_drawer_of_the_cabinet
+  [13]   KITCHEN_SCENE2_put_the_black_bowl_at_the_back_on_the_plate
+  [14]   KITCHEN_SCENE2_put_the_black_bowl_at_the_front_on_the_plate
+  [15]   KITCHEN_SCENE2_put_the_middle_black_bowl_on_the_plate
+  [16]   KITCHEN_SCENE2_put_the_middle_black_bowl_on_top_of_the_cabinet
+  [17]   KITCHEN_SCENE2_stack_the_black_bowl_at_the_front_on_the_black_bowl_in_the_middle
+  [18]   KITCHEN_SCENE2_stack_the_middle_black_bowl_on_the_back_black_bowl
+  [19]   KITCHEN_SCENE3_put_the_frying_pan_on_the_stove
+  [20]   KITCHEN_SCENE3_put_the_moka_pot_on_the_stove
+  [21]   KITCHEN_SCENE3_turn_on_the_stove_and_put_the_frying_pan_on_it
+  [22]   KITCHEN_SCENE3_turn_on_the_stove
+  [23]   KITCHEN_SCENE4_close_the_bottom_drawer_of_the_cabinet_and_open_the_top_drawer
+  [24]   KITCHEN_SCENE4_close_the_bottom_drawer_of_the_cabinet
+  [25]   KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet
+  [26]   KITCHEN_SCENE4_put_the_black_bowl_on_top_of_the_cabinet
+  [27]   KITCHEN_SCENE4_put_the_wine_bottle_in_the_bottom_drawer_of_the_cabinet
+  [28]   KITCHEN_SCENE4_put_the_wine_bottle_on_the_wine_rack
+  [29]   KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet
+  [30]   KITCHEN_SCENE5_put_the_black_bowl_in_the_top_drawer_of_the_cabinet
+  [31]   KITCHEN_SCENE5_put_the_black_bowl_on_the_plate
+  [32]   KITCHEN_SCENE5_put_the_black_bowl_on_top_of_the_cabinet
+  [33]   KITCHEN_SCENE5_put_the_ketchup_in_the_top_drawer_of_the_cabinet
+  [34]   KITCHEN_SCENE6_close_the_microwave
+  [35]   KITCHEN_SCENE6_put_the_yellow_and_white_mug_to_the_front_of_the_white_mug
+  [36]   KITCHEN_SCENE7_open_the_microwave
+  [37]   KITCHEN_SCENE7_put_the_white_bowl_on_the_plate
+  [38]   KITCHEN_SCENE7_put_the_white_bowl_to_the_right_of_the_plate
+  [39]   KITCHEN_SCENE8_put_the_right_moka_pot_on_the_stove
+  [40]   KITCHEN_SCENE8_turn_off_the_stove
+  [41]   KITCHEN_SCENE9_put_the_frying_pan_on_the_cabinet_shelf
+  [42]   KITCHEN_SCENE9_put_the_frying_pan_on_top_of_the_cabinet
+  [43]   KITCHEN_SCENE9_put_the_frying_pan_under_the_cabinet_shelf
+  [44]   KITCHEN_SCENE9_put_the_white_bowl_on_top_of_the_cabinet
+  [45]   KITCHEN_SCENE9_turn_on_the_stove_and_put_the_frying_pan_on_it
+  [46]   KITCHEN_SCENE9_turn_on_the_stove
+  [47]   LIVING_ROOM_SCENE1_pick_up_the_alphabet_soup_and_put_it_in_the_basket
+  [48]   LIVING_ROOM_SCENE1_pick_up_the_cream_cheese_box_and_put_it_in_the_basket
+  [49]   LIVING_ROOM_SCENE1_pick_up_the_ketchup_and_put_it_in_the_basket
+  [50]   LIVING_ROOM_SCENE1_pick_up_the_tomato_sauce_and_put_it_in_the_basket
+  [51]   LIVING_ROOM_SCENE2_pick_up_the_alphabet_soup_and_put_it_in_the_basket
+  [52]   LIVING_ROOM_SCENE2_pick_up_the_butter_and_put_it_in_the_basket
+  [53]   LIVING_ROOM_SCENE2_pick_up_the_milk_and_put_it_in_the_basket
+  [54]   LIVING_ROOM_SCENE2_pick_up_the_orange_juice_and_put_it_in_the_basket
+  [55]   LIVING_ROOM_SCENE2_pick_up_the_tomato_sauce_and_put_it_in_the_basket
+  [56]   LIVING_ROOM_SCENE3_pick_up_the_alphabet_soup_and_put_it_in_the_tray
+  [57]   LIVING_ROOM_SCENE3_pick_up_the_butter_and_put_it_in_the_tray
+  [58]   LIVING_ROOM_SCENE3_pick_up_the_cream_cheese_and_put_it_in_the_tray
+  [59]   LIVING_ROOM_SCENE3_pick_up_the_ketchup_and_put_it_in_the_tray
+  [60]   LIVING_ROOM_SCENE3_pick_up_the_tomato_sauce_and_put_it_in_the_tray
+  [61]   LIVING_ROOM_SCENE4_pick_up_the_black_bowl_on_the_left_and_put_it_in_the_tray
+  [62]   LIVING_ROOM_SCENE4_pick_up_the_chocolate_pudding_and_put_it_in_the_tray
+  [63]   LIVING_ROOM_SCENE4_pick_up_the_salad_dressing_and_put_it_in_the_tray
+  [64]   LIVING_ROOM_SCENE4_stack_the_left_bowl_on_the_right_bowl_and_place_them_in_the_tray
+  [65]   LIVING_ROOM_SCENE4_stack_the_right_bowl_on_the_left_bowl_and_place_them_in_the_tray
+  [66]   LIVING_ROOM_SCENE5_put_the_red_mug_on_the_left_plate
+  [67]   LIVING_ROOM_SCENE5_put_the_red_mug_on_the_right_plate
+  [68]   LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate
+  [69]   LIVING_ROOM_SCENE5_put_the_yellow_and_white_mug_on_the_right_plate
+  [70]   LIVING_ROOM_SCENE6_put_the_chocolate_pudding_to_the_left_of_the_plate
+  [71]   LIVING_ROOM_SCENE6_put_the_chocolate_pudding_to_the_right_of_the_plate
+  [72]   LIVING_ROOM_SCENE6_put_the_red_mug_on_the_plate
+  [73]   LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate
+  [74]   STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_front_compartment_of_the_caddy
+  [75]   STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_left_compartment_of_the_caddy
+  [76]   STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_right_compartment_of_the_caddy
+  [77]   STUDY_SCENE1_pick_up_the_yellow_and_white_mug_and_place_it_to_the_right_of_the_caddy
+  [78]   STUDY_SCENE2_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy
+  [79]   STUDY_SCENE2_pick_up_the_book_and_place_it_in_the_front_compartment_of_the_caddy
+  [80]   STUDY_SCENE2_pick_up_the_book_and_place_it_in_the_left_compartment_of_the_caddy
+  [81]   STUDY_SCENE2_pick_up_the_book_and_place_it_in_the_right_compartment_of_the_caddy
+  [82]   STUDY_SCENE3_pick_up_the_book_and_place_it_in_the_front_compartment_of_the_caddy
+  [83]   STUDY_SCENE3_pick_up_the_book_and_place_it_in_the_left_compartment_of_the_caddy
+  [84]   STUDY_SCENE3_pick_up_the_book_and_place_it_in_the_right_compartment_of_the_caddy
+  [85]   STUDY_SCENE3_pick_up_the_red_mug_and_place_it_to_the_right_of_the_caddy
+  [86]   STUDY_SCENE3_pick_up_the_white_mug_and_place_it_to_the_right_of_the_caddy
+  [87]   STUDY_SCENE4_pick_up_the_book_in_the_middle_and_place_it_on_the_cabinet_shelf
+  [88]   STUDY_SCENE4_pick_up_the_book_on_the_left_and_place_it_on_top_of_the_shelf
+  [89]   STUDY_SCENE4_pick_up_the_book_on_the_right_and_place_it_on_the_cabinet_shelf
+  [90]   STUDY_SCENE4_pick_up_the_book_on_the_right_and_place_it_under_the_cabinet_shelf

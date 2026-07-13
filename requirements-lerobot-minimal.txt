@@ -1,0 +1,29 @@
+# requirements-lerobot-minimal.txt
+# 精簡版:對應原始 requirements.txt 的直接依賴,版本改為 lerobot 環境實際解出的版本。
+# 間接依賴交給 pip 自動處理(不像 requirements-lerobot.txt 那份完整 freeze)。
+
+# --- 對應原始 requirements.txt 的 14 個直接依賴 ---
+hydra-core==1.3.2
+numpy==2.2.6
+wandb==0.21.4
+easydict==1.13
+transformers==4.57.3
+opencv-python==4.12.0.88
+robomimic==0.2.0
+einops==0.8.1
+thop==0.1.1.post2209072238
+robosuite==1.4.0
+bddl==1.0.1
+future==1.0.0
+matplotlib==3.10.8
+cloudpickle==3.1.2
+gymnasium==1.2.3          # 取代原始的 gym==0.25.2(lerobot 環境已改用 gymnasium)
+
+# --- 讓環境真的能跑的最少額外項目(原始 requirements.txt 沒列,但必要)---
+torch==2.7.1
+torchvision==0.22.1
+mujoco==3.4.0
+
+# --- egl_probe:無頭離屏 GPU 算繪時 robomimic 會用到(可從 PyPI 安裝,較可攜)---
+# 需要編譯小型 C 擴充,系統要有 EGL 開發標頭檔(libegl1-mesa-dev)
+egl_probe==1.0.1

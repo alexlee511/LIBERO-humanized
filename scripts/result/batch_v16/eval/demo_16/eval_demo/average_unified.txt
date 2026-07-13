@@ -1,4 +1,0 @@
-# Average Unified Human-likeness Score
-unified_score = 0.746916
-unified_noMJE = 0.519520
-# noMJE weights: {'HJL': 0.3076923076923077, 'SOAq': 0.23076923076923075, 'SOAx': 0.23076923076923075, 'EEA': 0.23076923076923075}

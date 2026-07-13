@@ -1,0 +1,36 @@
+python A_libero_success_retry.py     --mode original     --steps combine     --output_dir result/cycle_test_orig/libero_10
+
+python A_libero_success_retry.py \
+    --mode humanized \
+    --input_dir result/humanized_npz/libero_10_humanized_scae \
+    --steps cycle combine \
+    --output_dir result/cycle_test_humanized/libero_10_humanized_scae
+    
+python A_libero_success_retry.py     --mode humanized     --input_dir result/humanized_npz/libero_10_humanized     --steps combine     --output_dir result/cycle_test_humanized/libero_10_humanized
+
+python A_libero_success_retry.py     --mode humanized     --input_dir result/humanized_npz/libero_10_humanized_vbasep22         --output_dir result/cycle_test_humanized/libero_10_humanized_vbasep22 --suite_name libero_10_humanized_vbasep22 \
+  --max_retries 3 \
+  --report_at 1 3  
+  
+  
+python A_compare_cycle_tests.py \
+    --dirs result/cycle_test_orig/libero_10 result/cycle_test_humanized/libero_10_humanized \
+    --labels Original Humanized \
+    --thresholds 1 3 5 10 \
+    --custom Original:3 Humanized:10 \
+    --output_dir result/cycle_compare/orig_vs_humanized
+
+python A_compare_cycle_tests.py \
+    --dirs result/cycle_test_orig/libero_10 \
+    result/cycle_test_humanized/libero_10_humanized_vbasep23 \
+    result/cycle_test_humanized/libero_10_humanized_vbasep21 \
+    result/cycle_test_humanized/libero_10_humanized_vbasep22 \
+    result/cycle_test_humanized/libero_10_humanized \
+    result/cycle_test_humanized/libero_10_humanized_scae \
+    --labels Original Pure-IK Liu-IK HRR-IK "TH-IK(Ours)" "SCAE(Ours)" \
+    --thresholds 1 3 5 10 \
+    --custom Original:3 Pure-IK:3 Liu-IK:3 HRR-IK:10 "TH-IK(Ours):10" "SCAE(Ours):10" \
+    --output_dir result/cycle_compare/orig_vs_all
+    
+
+

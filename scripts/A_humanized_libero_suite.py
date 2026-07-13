@@ -16,13 +16,14 @@ Usage:
     python A_humanized_libero_suite.py --suite libero_10 --projector 16
 
 Folder structure:
-    {suite}_humanized/                 ← suite root
-    ├── {task_name}_demo[_v{N}]/       ← per-task root (from A_run_batch_demo.py)
+    result/humanized_npz/{suite}_humanized/   ← suite root (default)
+    ├── {task_name}_demo/              ← per-task root
     │   ├── humanized_demo/
     │   ├── eval/
-    │   ├── video/
-    │   ├── video_original/
-    │   └── aggregate/
+    │   └── video/
+    │       ├── video_humanized/       ← humanized replay mp4s
+    │       └── video_original/        ← original demo replay mp4s
+    ├── video_compare/                 ← side-by-side comparison mp4s
     └── aggregate/                     ← suite-level aggregate
         ├── all_scores.csv
         ├── summary.txt
@@ -42,6 +43,7 @@ import argparse
 import csv
 import glob
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -52,10 +54,28 @@ PYTHON = sys.executable
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 DATASETS_DIR_DEFAULT = os.path.join(os.path.dirname(SCRIPTS_DIR), "libero", "datasets")
 
+# Human-readable method name for a (preprocessor_version, projector) pair,
+# used to build output directory names (e.g. "..._th-ik" instead of
+# "..._v19p27"). Returns None for combinations with no named method
+# (falls back to the old "v{pv}p{proj}" naming at the call site).
+_BASE_PROJECTOR_METHODS = {23: "pure-ik", 21: "liu-ik", 22: "hrr-ik"}
+_TH_IK_PROJECTOR_METHODS = {27: "th-ik", 28: "th-ik-jacobian"}
+
+
+def method_label(pv, proj):
+    pv = str(pv)
+    if pv == "base":
+        return _BASE_PROJECTOR_METHODS.get(proj)
+    if pv in ("19", "20"):
+        return _TH_IK_PROJECTOR_METHODS.get(proj)
+    return None
+
 METRIC_KEYS = ["HJL", "MJE", "SOAq", "SOAx", "EEA"]
 WEIGHTS = {"HJL": 0.16, "MJE": 0.48, "SOAq": 0.12, "SOAx": 0.12, "EEA": 0.12}
 
 VALID_SUITES = ["libero_10", "libero_90", "libero_goal", "libero_object", "libero_spatial"]
+PHASE_DETECT_CHOICES = ("gripper", "object", "articulation")
+CONTROL_SMOOTH_CHOICES = ("cap", "smooth")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -96,6 +116,69 @@ def short_task_name(task_name: str, max_len: int = 40) -> str:
     if len(task_name) <= max_len:
         return task_name
     return task_name[:max_len - 3] + "..."
+
+
+def format_success_label(value) -> str:
+    if value is True or value == 1:
+        return "SUCCESS"
+    if value is False or value == 0:
+        return "FAIL"
+    return "UNKNOWN"
+
+
+def format_failed_demo_list(demo_indices) -> str:
+    if not demo_indices:
+        return "None"
+    return ", ".join(f"demo_{idx:02d}" for idx in demo_indices)
+
+
+def _normalize_multi_choice_args(values, valid_choices, arg_name):
+    if values is None:
+        return None
+
+    if values == []:
+        return []
+
+    normalized = []
+    seen = set()
+    for raw in values:
+        for part in str(raw).split(","):
+            item = part.strip().lower()
+            if not item:
+                continue
+            if item not in valid_choices:
+                raise ValueError(
+                    f"{arg_name}: invalid choice '{item}'. Valid choices: {', '.join(valid_choices)}"
+                )
+            if item not in seen:
+                normalized.append(item)
+                seen.add(item)
+
+    if not normalized:
+        raise ValueError(f"{arg_name}: at least one choice is required")
+    return normalized
+
+
+def _compose_preprocess_args_string(preprocess_args, phase_detect, control_smooth):
+    parts = shlex.split(preprocess_args) if preprocess_args else []
+    if phase_detect:
+        parts += ["--phase_detect"] + phase_detect
+    if control_smooth == []:
+        parts += ["--no_control_smooth"]
+    elif control_smooth:
+        parts += ["--control_smooth"] + control_smooth
+    return shlex.join(parts) if parts else ""
+
+
+def _build_output_name_suffix(phase_detect, control_smooth):
+    parts = []
+    if phase_detect:
+        parts.append(f"pd-{'-'.join(phase_detect)}")
+    if control_smooth == []:
+        parts.append("cs-none")
+    elif control_smooth:
+        parts.append(f"cs-{'-'.join(control_smooth)}")
+    return f"_{'_'.join(parts)}" if parts else ""
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -181,11 +264,114 @@ def parse_success(filepath):
 
 
 # ═══════════════════════════════════════════════════════════════
-#  STEP: PIPELINE — run A_run_batch_demo.py per task
+#  STEP: PIPELINE — run suite-specific script or A_run_batch_demo.py per task
 # ═══════════════════════════════════════════════════════════════
 
+def _suite_script_name(suite):
+    """Return the suite-specific script name, e.g. A_humanized_libero_10.py."""
+    suffix = suite.replace("libero_", "")  # "10", "90", "goal", etc.
+    return f"A_humanized_libero_{suffix}.py"
+
+
 def step_pipeline(args, hdf5_list):
-    """Run A_run_batch_demo.py for each task."""
+    """Run the suite-specific script (if it exists) or fall back to
+    running A_run_batch_demo.py for each task sequentially."""
+
+    suite_script = _suite_script_name(args.suite)
+    suite_script_path = os.path.join(SCRIPTS_DIR, suite_script)
+
+    # ── Dispatch to suite-specific script if it exists ──
+    if os.path.isfile(suite_script_path):
+        print(f"\n[Suite] Dispatching to {suite_script}")
+        # Suite-specific scripts (e.g. A_humanized_libero_10.py) expect
+        # datasets_dir to point at the suite subdirectory directly.
+        suite_datasets_dir = os.path.join(args.datasets_dir, args.suite)
+        if not os.path.isdir(suite_datasets_dir):
+            suite_datasets_dir = args.datasets_dir   # fallback
+        cmd = [
+            PYTHON, suite_script_path,
+            "--suite_root", args.suite_root,
+            "--datasets_dir", suite_datasets_dir,
+            "--num_demos", str(args.num_demos),
+            "--replay_mode", args.replay_mode,
+            "--max_replay_retries", str(args.max_replay_retries),
+            "--max_reprocess_cycles", str(args.max_reprocess_cycles),
+            "--preprocessor_version", str(args.preprocessor_version),
+        ]
+        if args.projector is not None:
+            cmd += ["--projector", str(args.projector)]
+        if args.no_save_views or not args.save_views:
+            cmd.append("--no_save_views")
+        elif args.save_views:
+            cmd += ["--save_views"] + args.save_views
+        if args.collect_obs:
+            cmd.append("--collect_obs")
+        else:
+            cmd.append("--no_collect_obs")
+        if args.humanized_frontview_obs:
+            cmd.append("--humanized_frontview_obs")
+        if args.no_original_sim_npz:
+            cmd.append("--no_original_sim_npz")
+        else:
+            cmd.append("--write_original_sim_npz")
+        if args.no_humanized_sim_npz:
+            cmd.append("--no_humanized_sim_npz")
+        if args.forward_preprocess_args:
+            cmd.append(f"--preprocess_args={args.forward_preprocess_args}")
+        # Forward alternate humanization method flags
+        if args.method != "preprocessor":
+            cmd += ["--method", args.method]
+        # Forward task filtering to sub-script.
+        # "--task all" means run everything → don't pass --task (sub-script default).
+        if args.task and not (len(args.task) == 1 and args.task[0].lower() == "all"):
+            cmd += ["--task"] + args.task
+        elif not args.task:
+            # Forward only the filtered (non-skipped) task list
+            task_names = [infer_task_name(h) for h in hdf5_list]
+            if task_names:
+                cmd += ["--task"] + task_names
+        if args.demo is not None:
+            cmd += ["--demo"] + [str(d) for d in args.demo]
+        if args.start is not None:
+            cmd += ["--start", str(args.start)]
+        if args.end is not None:
+            cmd += ["--end", str(args.end)]
+        if args.parallel is not None:
+            cmd += ["--parallel", str(args.parallel)]
+        if args.parallel_lr2 is not None:
+            cmd += ["--parallel_lr2", str(args.parallel_lr2)]
+
+        # Pass orig_root for loading original demo data
+        orig_root = os.path.join(SCRIPTS_DIR, "result", "orig", args.suite)
+        if not os.path.isdir(orig_root):
+            orig_root = os.path.join(SCRIPTS_DIR, "result", "original_npz", args.suite)
+        if os.path.isdir(orig_root):
+            cmd += ["--orig_root", orig_root]
+
+        # If user only wants video_compare, skip the heavy pipeline + report
+        only_video = (set(args.pipeline_steps) == {"video_compare"})
+        if only_video:
+            cmd += ["--only_video_compare", "--all_compare_videos"]
+
+        print(f"  $ {' '.join(cmd)}\n")
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True,
+                                bufsize=1, env=env)
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+        proc.wait()
+        if proc.returncode != 0:
+            print(f"[FAIL] {suite_script} exited with code {proc.returncode}")
+        else:
+            print(f"[OK] {suite_script} completed.")
+        return
+
+    # ── Fallback: run A_run_batch_demo.py per task sequentially ──
+    print(f"[Suite] No suite-specific script ({suite_script}), "
+          f"falling back to A_run_batch_demo.py per task.")
 
     def _fmt_duration(s):
         if s < 60:
@@ -220,7 +406,7 @@ def step_pipeline(args, hdf5_list):
 
         # ── Build base command (without --start/--end) ──
         base_cmd = [
-            PYTHON, os.path.join(SCRIPTS_DIR, "A_run_batch_demo.py"),
+            PYTHON, os.path.join(SCRIPTS_DIR, "helpers", "A_run_batch_demo.py"),
             "--hdf5", hdf5,
             "--suite", args.suite,
             "--root_dir", task_root,
@@ -233,17 +419,27 @@ def step_pipeline(args, hdf5_list):
 
         if args.projector is not None:
             base_cmd += ["--projector", str(args.projector)]
-        if args.no_save_views:
+        if args.no_save_views or not args.save_views:
             base_cmd.append("--no_save_views")
         elif args.save_views:
             base_cmd += ["--save_views"] + args.save_views
-        if not args.collect_obs:
+        if args.collect_obs:
+            base_cmd.append("--collect_obs")
+        else:
             base_cmd.append("--no_collect_obs")
+        if args.humanized_frontview_obs:
+            base_cmd.append("--humanized_frontview_obs")
+        if args.no_original_sim_npz:
+            base_cmd.append("--no_original_sim_npz")
+        else:
+            base_cmd.append("--write_original_sim_npz")
+        if args.no_humanized_sim_npz:
+            base_cmd.append("--no_humanized_sim_npz")
         base_cmd += ["--max_replay_retries", str(args.max_replay_retries),
                      "--max_reprocess_cycles", str(args.max_reprocess_cycles),
                      "--preprocessor_version", str(args.preprocessor_version)]
-        if args.preprocess_args:
-            base_cmd += ["--preprocess_args", args.preprocess_args]
+        if args.forward_preprocess_args:
+            base_cmd.append(f"--preprocess_args={args.forward_preprocess_args}")
 
         # ── Build list of (cmd, label) to run for this task ──
         cmds_to_run = []
@@ -374,17 +570,18 @@ def step_aggregate(args, hdf5_list):
         human_rows = []
         demo_rows = []
         sim_rows = []
+        per_demo_statuses = []
 
         for demo_idx in range(args.num_demos):
             tag = f"demo_{demo_idx:02d}"
             eval_dir = os.path.join(task_root, "eval", tag)
             humanized_dir = os.path.join(task_root, "humanized_demo", tag)
 
-            eval_human = os.path.join(eval_dir, "eval_human")
+            eval_human = os.path.join(eval_dir, "eval_human", "eval_human")
             metrics_h = parse_average_metrics(os.path.join(eval_human, "average_metrics.txt"))
             unified_h, noMJE_h = parse_average_unified(os.path.join(eval_human, "average_unified.txt"))
 
-            eval_demo = os.path.join(eval_dir, "eval_demo")
+            eval_demo = os.path.join(eval_dir, "eval_human", "eval_demo")
             metrics_d = parse_average_metrics(os.path.join(eval_demo, "average_metrics.txt"))
             unified_d, noMJE_d = parse_average_unified(os.path.join(eval_demo, "average_unified.txt"))
 
@@ -392,6 +589,14 @@ def step_aggregate(args, hdf5_list):
             sinfo = parse_success(success_file)
             success = sinfo['success']
             demo_success = sinfo['demo_replay_success']
+
+            if (success is not None or demo_success is not None or
+                    metrics_h is not None or (metrics_d and unified_d is not None)):
+                per_demo_statuses.append({
+                    "demo_idx": demo_idx,
+                    "humanized_success": success,
+                    "demo_success": demo_success,
+                })
 
             if metrics_h is None or unified_h is None:
                 continue
@@ -424,7 +629,7 @@ def step_aggregate(args, hdf5_list):
                 demo_rows.append(row_d)
 
             # Sim scores (humanized_sim — replay through controller)
-            eval_sim = os.path.join(eval_dir, "eval_sim")
+            eval_sim = os.path.join(eval_dir, "eval_sim", "eval_sim")
             metrics_s = parse_average_metrics(os.path.join(eval_sim, "average_metrics.txt"))
             unified_s, noMJE_s = parse_average_unified(os.path.join(eval_sim, "average_unified.txt"))
             if metrics_s and unified_s is not None:
@@ -461,6 +666,15 @@ def step_aggregate(args, hdf5_list):
             "n_demo_success": n_d_success,
             "demo_success_rate": (n_d_success / n_d * 100) if n_d else 0.0,
             "n_sim": n_s,
+            "per_demo_statuses": per_demo_statuses,
+            "humanized_failed_demos": [
+                item["demo_idx"] for item in per_demo_statuses
+                if item["humanized_success"] is False
+            ],
+            "demo_failed_demos": [
+                item["demo_idx"] for item in per_demo_statuses
+                if item["demo_success"] is False
+            ],
         }
         # Attempt tracking per task
         hum_attempts = [r["hum_replay_attempts"] for r in human_rows if r.get("hum_replay_attempts") is not None]
@@ -542,10 +756,25 @@ def step_aggregate(args, hdf5_list):
         if all_demo_rows:
             f.write(f"# Demo Replay: {N_demo_success}/{N_demo_total} ({demo_sr:.1f}%)\n")
         f.write(f"\n")
-        f.write(f"{'Task':<50} {'H_Succ':>8} {'H_Rate':>8} {'D_Succ':>8} {'D_Rate':>8}\n")
-        f.write("-" * 86 + "\n")
+        f.write("=== FAILED DEMO SUMMARY BY TASK ===\n")
         for ts in task_summaries:
-            tn = short_task_name(ts["task"], 48)
+            h_s = f"{ts['n_success']}/{ts['n_demos']} ({ts['success_rate']:.1f}%)"
+            if ts["n_demo_total"]:
+                d_s = f"{ts['n_demo_success']}/{ts['n_demo_total']} ({ts['demo_success_rate']:.1f}%)"
+            else:
+                d_s = "-"
+            f.write(f"Task: {ts['task']}\n")
+            f.write(f"  Humanized success rate: {h_s}\n")
+            f.write(f"  Demo replay success rate: {d_s}\n")
+            f.write(f"  Humanized failed demos: {format_failed_demo_list(ts['humanized_failed_demos'])}\n")
+            if ts["n_demo_total"]:
+                f.write(f"  Demo replay failed demos: {format_failed_demo_list(ts['demo_failed_demos'])}\n")
+            else:
+                f.write("  Demo replay failed demos: None\n")
+        f.write("\n=== SUCCESS RATE SUMMARY ===\n")
+        f.write(f"{'Task':<90} {'H_Succ':>8} {'H_Rate':>8} {'D_Succ':>8} {'D_Rate':>8}\n")
+        f.write("-" * 126 + "\n")
+        for ts in task_summaries:
             h_s = f"{ts['n_success']}/{ts['n_demos']}"
             h_r = f"{ts['success_rate']:.1f}%"
             if ts["n_demo_total"]:
@@ -554,12 +783,21 @@ def step_aggregate(args, hdf5_list):
             else:
                 d_s = "-"
                 d_r = "-"
-            f.write(f"{tn:<50} {h_s:>8} {h_r:>8} {d_s:>8} {d_r:>8}\n")
-        f.write("-" * 86 + "\n")
-        f.write(f"{'TOTAL':<50} {N_success}/{N_total:>4} {success_rate:>7.1f}%")
+            f.write(f"{ts['task']:<90} {h_s:>8} {h_r:>8} {d_s:>8} {d_r:>8}\n")
+        f.write("-" * 126 + "\n")
+        f.write(f"{'TOTAL':<90} {N_success}/{N_total:>4} {success_rate:>7.1f}%")
         if all_demo_rows:
             f.write(f" {N_demo_success}/{N_demo_total:>4} {demo_sr:>7.1f}%")
         f.write("\n")
+
+        f.write("\n=== PER-TASK DEMO SUCCESS DETAILS ===\n")
+        for ts in task_summaries:
+            f.write(f"\nTask: {ts['task']}\n")
+            for item in ts["per_demo_statuses"]:
+                demo_tag = f"demo_{item['demo_idx']:02d}"
+                humanized_label = format_success_label(item["humanized_success"])
+                demo_label = format_success_label(item["demo_success"])
+                f.write(f"  {demo_tag}: humanized={humanized_label}, demo_replay={demo_label}\n")
     print(f"[OK] {sr_path}")
 
     # ═══════════════════════════════════════════════════════════
@@ -1204,9 +1442,9 @@ def main():
     )
     ap.add_argument(
         "--pipeline_steps", nargs="+",
-        default=["preprocess", "replay", "sim_view","eval"],
-        choices=["preprocess", "replay", "sim_view", "snapshot", "eval"],
-        help="Steps passed to A_run_pipeline.py per demo. Default: preprocess replay eval.",
+        default=["preprocess", "replay", "sim_view", "eval", "video_compare"],
+        choices=["preprocess", "replay", "sim_view", "snapshot", "eval", "video_compare"],
+        help="Steps passed to A_run_pipeline.py per demo. Default: preprocess replay sim_view eval video_compare.",
     )
     ap.add_argument(
         "--replay_mode",
@@ -1216,16 +1454,25 @@ def main():
     )
     ap.add_argument(
         "--save_views", nargs="*",
-        default=["agentview", "eye_in_hand"],
+        default=[],
         choices=["agentview", "eye_in_hand", "front_view"],
-        help="Camera views to save. Default: agentview eye_in_hand.",
+        help="Camera views to save. Default: none.",
     )
     ap.add_argument("--no_save_views", action="store_true",
                     help="Disable saving view frames.")
-    ap.add_argument("--collect_obs", action="store_true", default=True,
-                    help="Collect full observations during replay. Default: True.")
+    ap.add_argument("--collect_obs", action="store_true", default=False,
+                    help="Collect full observations during replay. Default: False.")
     ap.add_argument("--no_collect_obs", dest="collect_obs", action="store_false",
                     help="Disable observation collection during replay.")
+    ap.add_argument("--humanized_frontview_obs", action="store_true", default=False,
+                    help="Include frontview_rgb in humanized_sim.npz. Default: False.")
+    ap.set_defaults(no_original_sim_npz=True)
+    ap.add_argument("--no_original_sim_npz", dest="no_original_sim_npz", action="store_true",
+                    help="Skip writing original_sim.npz during original replay. Default: True.")
+    ap.add_argument("--write_original_sim_npz", dest="no_original_sim_npz", action="store_false",
+                    help="Write original_sim.npz during original replay.")
+    ap.add_argument("--no_humanized_sim_npz", action="store_true",
+                    help="Run humanized replay normally but skip writing humanized_sim.npz.")
     ap.add_argument(
         "--task", nargs="+", default=None,
         help="Task name(s) to process. Use 'all' to force-run every task "
@@ -1246,30 +1493,75 @@ def main():
                     help=f"Path to LIBERO datasets directory. Default: {DATASETS_DIR_DEFAULT}")
     ap.add_argument("--suite_root", type=str, default=None,
                     help="Override suite root directory. Default: {suite}_humanized/")
-    ap.add_argument("--max_replay_retries", type=int, default=3,
-                    help="Max replay retries per cycle (default: 3). Passed to A_run_batch_demo.py.")
+    ap.add_argument("--max_replay_retries", type=int, default=10,
+                    help="Max replay retries per cycle (default: 10). Passed to sub-scripts.")
     ap.add_argument("--max_reprocess_cycles", type=int, default=3,
                     help="Max reprocess cycles for humanized replay (default: 3). Passed to A_run_batch_demo.py.")
     ap.add_argument("--preprocess_args", type=str, default="",
                     help="Extra CLI args forwarded all the way to the preprocessor, "
                          "e.g. '--no_skip_ema --no_smooth_jerk'.")
-    ap.add_argument("--preprocessor_version", type=int, default=6,
-                    help="Preprocessor version (5 or 6). Default: 6 (tiered approach).")
+    ap.add_argument("--phase_detect", nargs="+", default=None,
+                    help="Preprocessor phase detectors to enable: gripper, object, articulation. "
+                         "Accepts space-separated and/or comma-separated values.")
+    ap.add_argument("--control_smooth", nargs="+", default=None,
+                    help="Preprocessor control stages to enable: cap (Phase 2), smooth (Phase 3). "
+                         "Accepts space-separated and/or comma-separated values.")
+    ap.add_argument("--no_control_smooth", dest="control_smooth",
+                    action="store_const", const=[],
+                    help="Disable both preprocessor control stages and label outputs with cs-none.")
+    ap.add_argument("--preprocessor_version", type=str, default="19",
+                    help="Preprocessor version. Default: 19. Also supports 'base'.")
+    ap.add_argument("--method", default="preprocessor",
+                    choices=["preprocessor"],
+                    help="Humanization method (only 'preprocessor' is supported).")
+    ap.add_argument("--parallel", type=int, default=10,
+                    help="Number of global parallel workers for suite-specific scripts "
+                        "(e.g. A_humanized_libero_10.py). Default: 10.")
+    ap.add_argument("--parallel_lr2", type=int, default=None,
+                    help="Number of parallel workers for LR2a/LR2b tasks "
+                         "(default: same as main parallelism). Lower values "
+                         "reduce CPU contention for these long SLSQP-heavy demos.")
     ap.add_argument("--npz_output_dir", type=str, default=None,
                     help="If set, copy all humanized .npz files into this directory "
                          "during the aggregate step, organised as "
                          "{npz_output_dir}/{task_name}/demo_{idx}.npz. "
                          "E.g. --npz_output_dir /path/to/humanized_npz/libero_10_humanized")
     args = ap.parse_args()
+    try:
+        args.phase_detect = _normalize_multi_choice_args(
+            args.phase_detect, PHASE_DETECT_CHOICES, "--phase_detect"
+        )
+        args.control_smooth = _normalize_multi_choice_args(
+            args.control_smooth, CONTROL_SMOOTH_CHOICES, "--control_smooth"
+        )
+    except ValueError as exc:
+        ap.error(str(exc))
+    args.forward_preprocess_args = _compose_preprocess_args_string(
+        args.preprocess_args,
+        args.phase_detect,
+        args.control_smooth,
+    )
 
     # Discover tasks
     all_hdf5_list = discover_tasks(args.suite, args.datasets_dir)
 
-    # Suite root
+    # Suite root — auto-compute from preprocessor/projector version if not given
     if args.suite_root:
         args.suite_root = os.path.abspath(args.suite_root)
     else:
-        args.suite_root = os.path.join(SCRIPTS_DIR, f"{args.suite}_humanized")
+        output_name_suffix = _build_output_name_suffix(
+            args.phase_detect,
+            args.control_smooth,
+        )
+        pv = args.preprocessor_version
+        proj = args.projector if args.projector is not None else 20
+        if str(pv) == "14" and proj == 20:
+            suite_name = f"{args.suite}_humanized"
+        else:
+            method = method_label(pv, proj)
+            suite_name = f"{args.suite}_humanized_{method}" if method else f"{args.suite}_humanized_v{pv}p{proj}"
+        suite_name = f"{suite_name}{output_name_suffix}"
+        args.suite_root = os.path.join(SCRIPTS_DIR, "result", "humanized_npz", suite_name)
     os.makedirs(args.suite_root, exist_ok=True)
 
     # ── Resolve --task filtering ──

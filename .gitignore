@@ -23,8 +23,6 @@ libero.egg-info/
 *.hdf5
 KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_demo/
 
-/home/vsp1323/alex/LIBERO/scripts/result/
-
 # Humanized dataset directories (large .npz files)
 libero/datasets/
 libero/datasets/libero_10_humanized/
@@ -34,7 +32,38 @@ libero/datasets/libero_object_humanized/
 # Test / temp
 test_tmp/
 
-scripts/backup
 scripts/result
 scripts/logs
 scripts/libero_10_humanized
+
+# Python virtual environments
+.venv/
+venv/
+ENV/
+
+# Python build / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Secrets / local env
+.env
+.env.*
+
+# Model weights / checkpoints (produced/consumed by the downstream VLA repo)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.pkl
